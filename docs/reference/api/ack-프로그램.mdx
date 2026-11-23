@@ -260,7 +260,7 @@ Docker에서는 설정한 `HostAccessID` 값을 해시합니다. 기본값(`HAND
 | 키 | 기본값 | 동작 |
 |---|---|---|
 | `IsCopyContract` | `true` | 시작할 때 모듈의 `Contracts`를 공유 계약 폴더로 복사합니다 |
-| `IsPurgeContract` | `false` | 시작할 때 모듈 계약 경로의 파일과 같은 위치에 복사되어 있던 사본을 공유 계약 폴더에서 삭제해 중복 계약을 막습니다. 세부 조건은 소스 확인 필요 |
+| `IsPurgeContract` | `false` | 시작할 때 모듈 계약 경로의 파일과 같은 위치에 복사되어 있던 사본을 공유 계약 폴더에서 삭제합니다. [모듈 계약 정리 설정](/docs/reference/api/module.json-환경설정)을 보세요 |
 
 `appsettings.json`의 `AppSettings:IsModulePurgeContract`(기본 `true`)는 전역 설정이며 재시작이 필요합니다. 수정이 반영되지 않으면 서버가 읽는 경로(원본인지 복사본인지), 파일 감시 또는 `refresh`, 같은 ID의 중복 계약, 재시작 순서로 확인하세요([수정했는데 예전 동작이 나옴](/docs/guides/문제-해결#수정했는데-예전-동작이-나옴)).
 
