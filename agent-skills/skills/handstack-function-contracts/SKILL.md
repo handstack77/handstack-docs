@@ -33,6 +33,7 @@ SQL만으로 끝나지 않는 업무(외부 API, 파일, 계산, 여러 DB 조�
 - **DB 접근**: 함수 안에서 SQL이 필요하면 `<featureSQL>`(MyBatis형 `select/insert/update` id)을 선언하고 Node `syn.$s.executeQuery(moduleID, 'L01', params, cb)`로 호출한다. 단순 CRUD는 함수가 아니라 `.dbc` 서비스가 맞다.
 - C# 샘플의 `using DataSet result = new …; return result;`처럼 반환 객체를 해제하는 코드를 복사하지 않는다. 반환 뒤 해제된 객체에 의존하는지 실제 호출 결과로 확인한다.
 - 비활성 코드, 복사된 namespace, 사용하지 않는 `using`을 새 함수의 관례로 따라 하지 않는다.
+- C# script에 `//`, `/* */` 주석을 새로 추가하지 않는다(저장소 `CLAUDE.md` "변경 규칙", 문서 `information/resource/HandStack-C#-작성-지침`). 수정하는 함수에 기존 `//` 주석이 있으면 함께 지운다.
 
 ## 검증과 반영
 

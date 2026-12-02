@@ -20,7 +20,7 @@ sidebar_position: 40
 | --- | --- | --- |
 | `GET/POST` | `/logger/api/log/insert` | 로그 이벤트를 저장합니다. |
 | `GET` | `/logger/api/log/list` | 저장된 로그 목록을 조회합니다. |
-| `GET` | `/logger/api/log/detail` | 로그 상세 정보를 조회합니다. |
+| `GET` | `/logger/api/log/detail` | 로그 상세 정보를 조회합니다. 날짜별 파일 모드에서는 `logDate`(yyyy-MM-dd)를 함께 보냅니다. |
 
 ## 핵심 구현
 
@@ -37,6 +37,9 @@ sidebar_position: 40
 | `LogDeleteRepeatSecond` | 로그 삭제 백그라운드 작업 반복 주기입니다. |
 | `DataSource` | 애플리케이션별 저장소, provider, 테이블, 보관 기간 설정입니다. |
 | `DataSource.Schema` | 동적 schema를 사용할 때 컬럼과 역할 매핑을 정의합니다. |
+| `DataSource.SQLiteKeepDays` | 날짜별 파일 모드에서 SQLite로 유지할 일수(오늘 포함)입니다. 기본값 7이며 이전 날짜는 zip으로 압축합니다. |
+| `DataSource.SQLiteDeleteAfterDays` | 로그 발생일 기준 이 일수가 지난 압축본을 삭제합니다. 기본값 30이며 0이면 삭제하지 않습니다. |
+| `DataSource.SQLiteArchiveTime` | 압축·삭제를 실행할 매일 시각(HH:mm)입니다. 데이터 소스마다 지정하며 기본값은 `00:10`입니다. |
 | `BusinessServerUrl` | 내부 거래 실행 URL입니다. |
 
 `DataSource` 예시는 다음과 같습니다.
@@ -51,6 +54,28 @@ sidebar_position: 40
   "IsEncryption": "N"
 }
 ```
+
+### SQLite 날짜별 파일 관리
+
+SQLite 데이터 소스는 항상 `ConnectionString`의 파일명에 로그 발생일을 붙여(`transact.db` → `transact_20261202.db`) 날짜별 SQLite 파일에 저장합니다. 날짜별 파일은 WAL 모드로 연결합니다.
+
+```json
+{
+  "ApplicationID": "HDS",
+  "TableName": "TransactLog",
+  "DataProvider": "SQLite",
+  "SQLiteKeepDays": 7,
+  "SQLiteDeleteAfterDays": 30,
+  "SQLiteArchiveTime": "00:10",
+  "ConnectionString": "URI=file:../sqlite/HDS/logger/transact.db;Journal Mode=Off;BinaryGUID=False;DateTimeFormat=Ticks;Version=3;"
+}
+```
+
+- 목록 조회(`/logger/api/log/list`)는 `startedAt`~`endedAt`에 걸친 날짜 파일을 최신 날짜부터 합쳐 최대 500건을 반환하고 `LogDate` 컬럼을 추가합니다. 압축된 날짜는 조회하지 않습니다.
+- `LogNo`는 날짜마다 1부터 다시 시작하므로 상세 조회에는 목록의 `LogDate`를 `logDate`로 함께 보냅니다.
+- `SQLiteArchiveService`가 매일 `SQLiteArchiveTime`에 `SQLiteKeepDays` 이전 파일을 `archive/*.zip`으로 압축합니다. 압축본을 다시 읽어 SHA256이 일치할 때만 원본을 삭제하며, 실패하면 원본을 유지하고 다시 시도합니다.
+- 압축본은 로그 발생일 기준 `SQLiteDeleteAfterDays`가 지나면 삭제합니다. SQLite 데이터 소스는 `RemovePeriod`를 사용하지 않습니다.
+- 오늘 포함 `SQLiteKeepDays` 범위보다 오래된 `CreatedAt`의 로그는 저장하지 않습니다. 기존 단일 파일(`transact.db`)은 이전하지 않으며 읽지 않습니다. `file:` 경로를 해석할 수 없는 연결 문자열은 오류 로그를 남기고 단일 파일로 동작합니다.
 
 ## 실행 흐름
 

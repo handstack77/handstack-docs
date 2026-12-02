@@ -50,7 +50,7 @@ description: HandStack 업무 모듈 프로젝트(.NET Razor Library + wwwroot �
 
 ## C# 모듈 코드
 
-새 모듈의 `ModuleInitializer`, 설정 엔티티, 컨트롤러 접근 제어, 모듈 간 이벤트, 런타임 설정 반영은 [C# 모듈 코드 개발](references/csharp-module.md)을 읽는다. 호스트 기동·설정 계층·배포 스크립트는 `handstack-host-operations`다.
+새 모듈의 `ModuleInitializer`, 설정 엔티티, 컨트롤러 접근 제어, 모듈 간 이벤트, 런타임 설정 반영은 [C# 모듈 코드 개발](references/csharp-module.md)을 읽는다. 호스트 기동·설정 계층·배포 스크립트는 `handstack-host-operations`다. 새 C# 코드에는 `//`, `/* */` 주석을 추가하지 않고(`///` XML 문서 주석과 `#region`은 유지), 수정하는 파일의 기존 `//` 주석은 함께 지운다.
 
 ## 새 모듈 만들기(IDE 템플릿)
 
