@@ -53,6 +53,15 @@ pwsh -NoProfile -File tests/run-optimization.ps1 -Mode Smoke
 
 운영체제와 아키텍처에 맞게 `win`, `linux`, `osx`와 `x64`, `arm64` 등을 선택합니다. 산출물은 실행 서버에 복사 가능한 형태여야 하며, 빌드 서버의 임시 파일에 의존하지 않아야 합니다.
 
+### GitHub Release 자동 게시
+
+공개 릴리스의 `win-x64.zip`, `linux-x64.zip`, `osx-arm64.zip`은 소스 저장소의 `.github/workflows/release.yml`(GitHub Actions)이 만듭니다. `windows-latest` 러너에서 위 `publish.ps1`을 세 대상으로 실행하고 `<rid>.zip`으로 묶어 GitHub Release에 올립니다. 릴리스 본문은 `.github/release-notes/<태그>.md`를 사용합니다.
+
+1. 의존성이 바뀌었다면 `node third-party-notices.js`로 `THIRD-PARTY-NOTICES.md`를 다시 만들어 커밋합니다.
+2. `.github/release-notes/vYYYY.M.D.md`를 작성해 `master`에 올립니다.
+3. Actions의 `Release` 워크플로를 `tag`를 입력해 수동 실행합니다. 기본값(`draft`)은 draft 릴리스로 올리므로 zip 구조와 크기를 확인한 뒤 GitHub에서 공개합니다.
+4. 태그(`v*`)를 직접 push하면 같은 워크플로가 곧바로 공개 릴리스를 만듭니다.
+
 ## 릴리즈 기록
 
 릴리즈마다 다음을 기록합니다.
