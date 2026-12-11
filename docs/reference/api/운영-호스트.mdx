@@ -32,7 +32,7 @@ description: ack 외의 HandStack 호스트인 rdy, agent, deploy, forbes의 기
 | `GET /` | 없음 | 헬스 체크. `name`, `now`, `status` |
 | `GET /validate/{key}` | 없음 | 관리 키 문자열 검증 |
 | `POST /auth/login`, `GET /auth/me`, `POST /auth/logout` | 로그인 쿠키(`handstack-agent-auth`) | `Users` 계정 로그인 |
-| `GET /targets`, `GET /targets/{id}/status`, `POST /targets/{id}/start\|stop\|restart` | 관리 키 | 대상 `ack` 프로세스 조회와 제어. stop·restart는 대상의 `HostAccessID`가 있으면 ack `/stop`(`Arguments`의 `--port` → `StatusProbeUrl` 포트 → 8421)을 먼저 호출해 `StopTimeoutSeconds` 동안 정상 종료를 기다리고, 끝나지 않을 때만 강제 종료합니다 |
+| `GET /targets`, `GET /targets/{id}/status`, `POST /targets/{id}/start\|stop\|restart` | 관리 키 | 대상 `ack` 프로세스 조회와 제어. stop·restart는 ack `/stop`(`Arguments`의 `--port` → `StatusProbeUrl` 포트 → 8421)을 먼저 호출해 `StopTimeoutSeconds` 동안 정상 종료를 기다리고, 끝나지 않을 때만 강제 종료합니다. 대상의 `HostAccessID`가 비어 있거나 기본값이면 ack와 같은 규칙으로 머신 ID에서 키를 유도해 보냅니다 |
 | `GET /targets/{id}/manifest` | 관리 키 | 대상의 `PackageMakeCommand`를 실행해 `deploy-filelist.txt` 다운로드(파일 이름 `{id}-manifest-yyyyMMddHHmmss.txt`) |
 | `GET /settings/{id}/diagnostics` | 관리 키 | 실행 중인 대상 `ack`의 진단 정보 |
 | `GET·POST /settings/{id}` | 관리 키 | `appsettings.json` 조회·저장. 본문의 최상위 섹션만 교체하고 없는 섹션은 기존 값을 유지하며 임시 파일에 쓴 뒤 교체합니다. 저장하면 `/globalconfiguration/apply`로 런타임 적용을 시도하고 응답의 `restartRequiredKeys`로 재시작 필요 항목을 알려 줍니다 |

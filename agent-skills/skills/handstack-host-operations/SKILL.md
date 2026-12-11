@@ -52,7 +52,7 @@ curl http://localhost:8421/checkip
 curl "http://localhost:8421/diagnostics?hostAccessID=<SHA256 해시>"
 ```
 
-`hostAccessID`에는 `AppSettings:HostAccessID` **평문이 아니라 그 SHA-256 소문자 16진 해시**를 보낸다(쿼리·폼·경로·헤더 순으로 찾음). 불일치는 `401`이다. 모듈 관리 API(`/{모듈}/api/*/has|refresh|retrieve|meta`)는 인증에 실패하면 `401`이 아니라 본문 없는 **`400`**을 돌려주며, 키 일치 또는 `AllowClientIP`(`*` 포함)로 판정한다. `AllowClientIP` 기본값 `*`는 개발용이며 운영에서는 좁힌다. 인증을 우회해 호출하지 않는다. 엔드포인트 목록은 `reference/api/ack-프로그램`의 "관리 엔드포인트", 모듈 API 규칙은 `reference/api/modules/transact`의 "계약 관리 API 공통 규칙". `/stop`은 인증에 실패해도 응답이 `200` 빈 본문이므로 종료 여부는 프로세스로 확인한다.
+`hostAccessID`에는 `AppSettings:HostAccessID` **평문이 아니라 그 SHA-256 소문자 16진 해시**를 보낸다(쿼리·폼·경로·헤더 순으로 찾음). 불일치는 `401`이다. `HostAccessID`가 기본값이거나 비어 있으면 이 호스트의 머신 ID(읽지 못하면 호스트명)의 SHA-256 해시가 키이고 이전 기본값의 해시는 거부된다. 모듈 관리 API(`/{모듈}/api/*/has|refresh|retrieve|meta`)는 인증에 실패하면 `401`이 아니라 본문 없는 **`400`**을 돌려주며, 키 일치 또는 `AllowClientIP`(`*` 포함)로 판정한다. `AllowClientIP` 기본값 `*`는 개발용이며 운영에서는 좁힌다. 인증을 우회해 호출하지 않는다. 엔드포인트 목록은 `reference/api/ack-프로그램`의 "관리 엔드포인트", 모듈 API 규칙은 `reference/api/modules/transact`의 "계약 관리 API 공통 규칙". `/stop`은 인증에 실패해도 응답이 `200` 빈 본문이므로 종료 여부는 프로세스로 확인한다.
 
 `HostAccessID`를 실시간 반영으로 바꾼 직후에는 기대 값이 달라질 수 있다(문서에 확인 필요로 표시됨). 바꾼 뒤 호출이 거부되면 재시작한다.
 

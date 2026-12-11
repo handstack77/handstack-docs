@@ -53,7 +53,7 @@ HTTP 200이어도 거래 응답 본문에 오류가 있을 수 있고, 브라우
 
 | 증상 | 확인 |
 |---|---|
-| 관리 API 401 / `hostAccessID` 거부 | `AppSettings:HostAccessID` **평문이 아니라 SHA-256 해시**를 전달했는지 |
+| 관리 API 401 / `hostAccessID` 거부 | `AppSettings:HostAccessID` **평문이 아니라 SHA-256 해시**를 전달했는지. 기본값이거나 빈 값이면 이전 기본값의 해시가 아니라 이 호스트의 머신 ID 해시를 써야 함 |
 | 모듈 관리 API가 400 (`401`이 아님) | `AuthorizationKey` 불일치 + `AllowClientIP`에 호출 IP/`*` 없음. 키는 로컬 호출이면 쿼리·폼·경로·헤더, 원격이면 헤더. `LockdownMetadataEndpoints`가 켜진 `transact`는 `*`만으로 통과하지 못함. 요청 출처 필터(`X-Api-Key`)는 별개 |
 | 모듈이 올라오지 않음 / 새 모듈이 안 보임 | `LoadModules` 이름 = `module.json`의 `ModuleID` = DLL 이름, 재시작 필요 여부 — `handstack-host-operations` |
 | 설정을 바꿨는데 그대로 | 실시간 반영 대상인지(`IsConfigurationWatching`), 재시작 필요 항목인지, OS별·환경별 파일이 덮어쓰는지 |
