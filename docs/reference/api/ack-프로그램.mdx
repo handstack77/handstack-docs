@@ -213,6 +213,14 @@ ack --port=8421 --modules=wwwroot,transact,dbclient,function
 
 따라서 같은 키라면 `appsettings.{ACK_ENVIRONMENT}.json`이 환경 변수보다 우선합니다. 모듈은 `module.json` 뒤에 `module.{os}.json`을 적용합니다. `RunningEnvironment`는 `D`, `S`, `P`만 지원합니다.
 
+## 호스트 라이선스 검증
+
+`AppSettings:LicenseKey`(Base64로 인코딩한 라이선스 XML)와 `AppSettings:LicenseSignature`(공개 키)가 **둘 다** 설정돼 있으면 `ack`와 `rdy`는 모듈을 로드하기 전(`Startup.ConfigureServices`)에 서명을 검증하고, 실패하면 `UnauthorizedAccessException`으로 기동을 중단합니다. 둘 중 하나만 있거나 둘 다 없으면 검증하지 않고 그대로 기동합니다. 모듈별 `LoadModuleLicenses` 검증은 이와 별개입니다.
+
+:::caution 업데이트 전에 확인하세요
+이전 빌드는 조건식 오류로 이 검증이 실행되지 않았습니다. 두 값을 이미 채워 둔 배포는 업데이트 후 서명이 맞지 않으면 기동에 실패하므로, 업데이트 전에 `LicenseKey`와 `LicenseSignature`가 짝인지 확인하세요. 서명 검증에는 `BouncyCastle.Cryptography.dll`이 필요하며 `ack` 빌드·배포 출력에 포함됩니다.
+:::
+
 ## 실시간 반영과 재시작이 필요한 설정
 
 `AppSettings:IsConfigurationWatching`이 `true`이면 파일 변경을 감시해 아래 `appsettings.json` 키를 **재시작 없이** 반영합니다. 새 값이 유효할 때만 교체하고 오류면 이전 설정을 유지합니다. 로드된 모듈의 `module.json`(데이터 원본 `DataSource`, `LLMSource`, `FunctionSource`, `GraphDataSource` 포함)도 같은 방식으로 반영됩니다.
