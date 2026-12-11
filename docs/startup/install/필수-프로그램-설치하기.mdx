@@ -34,7 +34,7 @@ Node.js의 최소 요구 버전과 지원 종료 여부는 다릅니다. [Node.j
 
 ### install 스크립트의 자동 설치 {#install-스크립트의-자동-설치}
 
-`install.bat`·`install.ps1`·`install.sh`는 구성을 시작하기 전에 필수 도구를 확인하고, 없는 도구를 자동으로 설치한 뒤 중단 없이 이어서 진행합니다.
+`install.bat`·`install.ps1`·`install.sh`는 구성을 시작하기 전에 필수 도구를 확인하고, 없는 도구를 자동으로 설치한 뒤 중단 없이 이어서 진행합니다. `install.bat`은 전체를 `install.ps1`에 위임하며, `npm install`·`gulp`·빌드·`lib.zip` 해제 중 한 단계라도 실패하면 완료 메시지 없이 종료 코드 1로 끝납니다.
 
 | 도구 | 확인 기준 | 자동 설치 방법 |
 |---|---|---|

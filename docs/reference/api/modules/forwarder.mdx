@@ -39,6 +39,7 @@ sidebar_position: 45
 | `AllowClientIP` | 접근 가능한 클라이언트 IP 목록입니다. |
 | `UseProxy`, `ProxyServer`, `ProxyUsername`, `ProxyPassword`, `ProxyBypass` | 상위 프록시 체인 설정입니다. |
 | `IgnoreHTTPSErrors` | 테스트 환경의 TLS 오류를 무시할지 결정합니다. |
+| `AutomaticDecompression` | 대상 응답의 압축 처리 방식입니다. 기본값 `false`는 압축을 해제하지 않고 `Accept-Encoding`과 `Content-Encoding`을 그대로 통과시킵니다. `true`는 `gzip`/`deflate`/`br` 응답을 프록시가 해제해 비압축으로 전달하고 클라이언트의 `Accept-Encoding`을 대상에 전달하지 않습니다. |
 | `RequestTimeoutMS` | 기본 요청 제한 시간입니다. |
 | `MaxRedirects` | redirect 최대 횟수입니다. |
 
@@ -58,4 +59,5 @@ sidebar_position: 45
 - `ForwardUrls`는 외부 호출 allowlist이므로 운영 배포 전에 불필요한 lab key를 제거합니다.
 - `Proxy/Pipe` 호출은 `AllowClientIP`에 등록되어야 합니다.
 - `IgnoreHTTPSErrors=true`는 개발/검증 환경에만 사용합니다.
+- `AutomaticDecompression=false`(기본값)로 압축 응답을 그대로 통과시키면 응답 본문을 바꾸지 않으므로 HTML에 `<base>` 태그를 주입하지 않습니다. 압축된 HTML에도 `<base>`가 필요하면 `true`로 설정합니다.
 - 브라우저 쿠키, localStorage, IndexedDB는 서버에서 저장하거나 복원하지 않습니다.

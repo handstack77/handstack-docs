@@ -132,7 +132,7 @@ description: transact 거래 계약 파일의 구조, 서비스 항목, 입출�
       "BaseFieldRelation": {
         "RelationFieldID": "Children",      // 부모 행에 생길 컬럼 이름
         "BaseSequence": 0,                  // 붙일 대상 부모 결과의 순번
-        "RelationMappings": [ { "BaseFieldID": "ParentKey", "ChildrenFieldID": "ChildKey" } ],
+        "RelationMappings": [ { "BaseFieldID": "ParentKey", "ChildrenFieldID": "ChildKey" } ],   // 자식.ParentKey = 부모행.ChildKey
         "ColumnNames": [],                  // 비우면 자식의 모든 컬럼
         "DisposeResult": true               // true이면 자식 집합을 최상위 응답에서 제거
       } }

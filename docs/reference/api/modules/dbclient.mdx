@@ -47,7 +47,15 @@ sidebar_position: 20
 | `Json`, `Scalar`, `NonQuery`, `Xml` | 마지막 행 |
 | `SchemeOnly`, `SQLText` | 첫 행 |
 
+`Scalar`는 `IgnoreResult=false`인 구문마다 마지막 결과 집합의 마지막 행에서 첫 번째 열 값을 `ResultObject`에 원본 타입 그대로 담고, 여러 구문이면 마지막으로 실행된 구문의 값이 응답에 남습니다. 결과 행이 없거나 값이 `DBNull`이면 `null`입니다.
+
 첫 행을 보관할 때는 검증용 행 하나를 추가로 재사용합니다. 이 경로에서 다음 결과 집합으로 직접 이동하지 않으며, `NonQuery`의 영향받은 행 수는 기존과 같이 첫 `Read` 전에 누적합니다. Reader 종료와 트랜잭션 처리는 기존 실행 경로가 담당합니다.
+
+`SQLText`(`ExecuteDynamicSQLText`)는 실행될 SQL과 파라미터를 반환하는 용도지만 전처리와 `IgnoreResult` 후속 매핑 때문에 SQL을 실제로 실행합니다. 이 때문에 요청의 `IsTransaction` 값과 관계없이 항상 트랜잭션 안에서 실행하고, 응답을 만든 뒤 `finally`에서 반드시 롤백한 다음 연결을 닫습니다. 커밋은 하지 않으므로 DML 결과는 DB에 남지 않습니다. 다만 Oracle·MySQL 등의 DDL처럼 DB 엔진이 암묵적으로 커밋하는 문장은 롤백으로 되돌릴 수 없습니다.
+
+`IsTransaction=true` 요청에서 커밋이 실패하면 성공으로 응답하지 않습니다. 모든 연결을 롤백하고 `Acknowledge`를 실패로, `ExceptionText`를 `커밋 실패 - <원인>`으로 응답합니다. 데이터 원본이 여럿이어서 앞선 연결이 이미 커밋된 뒤 실패하면 첫 실패에서 멈추고 `(데이터 원본 N개는 이미 커밋됨)`을 덧붙입니다. 이미 커밋된 연결은 되돌릴 수 없으므로 호출자가 불일치를 확인해야 합니다.
+
+한 요청의 statement는 연결 문자열과 `DataProvider`가 같으면 하나의 연결을 공유하고, 다르면 데이터 원본마다 별도 연결을 엽니다. `IsTransaction=true`이면 연결마다 트랜잭션을 따로 시작하므로 서로 다른 DB 사이에는 원자성이 없습니다. 같은 연결을 공유하는 statement의 `TransactionIsolationLevel`이 서로 다르면 그 연결을 처음 여는 statement의 값을 사용합니다.
 
 Form 출력은 첫 행의 값을 사용하고, Grid/Chart 출력은 모든 행의 순서와 값을 유지합니다. 내부 컬렉션 용량 지정과 불필요한 배열/테이블 생성 제거에는 별도 설정이 필요하지 않습니다. 일반 결과의 전체 DataSet 구성은 관계 처리와 메타 생성을 위해 유지됩니다.
 
@@ -101,6 +109,26 @@ C#에서 공급자별 `DbParameter`를 직접 만들 때는 `HandStack.Data.Exte
 - 토큰 값이 없거나 비어 있으면 아무것도 바꾸지 않고 요청 값과 `value` 기본값 규칙을 그대로 따릅니다. 소속이 없는 사용자(예: 본사 관리자)가 화면에서 값을 직접 고르는 경우에 쓰입니다.
 - `direction`에 `Input`이 포함된 파라미터에만 적용합니다. `source`의 이름은 `$` 접두사까지 포함해 씁니다.
 - `type`을 생략하면 토큰 입력의 `DbType`을, `length`는 `param`에 선언한 값을 사용합니다.
+
+## statement·param 메타
+
+- `statement`의 `use="N"`이면 그 statement는 등록하지 않습니다(생략하면 사용). header의 `<use>`와는 별개입니다.
+- `statement`의 `transactionlog="Y"`이면 서버의 `IsTransactionLogging` 설정과 관계없이 그 statement의 요청과 실행 SQL을 거래 로그로 남깁니다.
+- `param`의 `required="Y"`인데 요청 값이 비어 있고 `value` 기본값도 없거나 `NULL`이면 `ParameterMap - 이름에 대한 필수 값 확인 필요`로 거부합니다. `@GUID` 같은 예약 기본값이 있으면 거부하지 않습니다.
+
+## 전처리·후처리·실패 보상 거래
+
+`statement`의 `before`, `after`, `fallback` 속성에 `applicationID|projectID|transactionID|serviceID` 형식으로 거래를 선언하면 dbclient가 `BusinessServerUrl`(기본 `transact`의 `/transact/api/transaction/execute`)로 해당 거래를 호출합니다. `SQLText`·`SchemeOnly`·`CodeHelp` 반환 형식은 호출하지 않습니다.
+
+```xml
+<statement id="UD01" seq="0" use="Y" timeout="30" before="HDS|ZZP|ZZT010|BF01" after="HDS|ZZP|ZZT010|AF01" fallback="HDS|ZZP|ZZT010|FB01">
+```
+
+- `before`: SQL 실행 전에 호출하고 응답을 기다립니다. 실패 응답이 오면 SQL을 실행하지 않고 `BeforeTransactionCommand Error`로 실패합니다.
+- `after`: SQL 실행 후 호출합니다. 응답을 기다리지 않고 결과를 확인하지 않습니다. `IsTransaction` 요청에서는 COMMIT 전에 호출하므로 호출 대상 거래가 같은 DB를 읽어도 아직 커밋되지 않은 변경은 보이지 않습니다.
+- `fallback`: SQL이 실패했을 때 호출합니다. `after`와 같이 응답을 기다리지 않습니다.
+- 호출하는 거래의 입력은 `GlobalID`, `QueryID`(호출한 문장의 QueryID)와 문장에 선언한 입력 파라미터(`direction`에 `Input` 포함)입니다. 요청이 보낸 값 중 `param`에 선언하지 않은 것은 전달하지 않으며, `source` 토큰 값과 `value` 리터럴 기본값은 SQL과 같은 규칙으로 반영합니다. `@NOW`, `@GUID`, `NULL` 같은 예약 기본값은 전달하지 않습니다. 값은 문자열로 전달합니다.
+- 호출 대상은 일반 `transact` 거래 계약이어야 합니다. `before`는 응답이 성공이어야 하므로, 출력 모델을 선언한 서비스는 응답 건수가 계약과 맞지 않으면 실패로 처리됩니다.
 
 ## JSON 배열 필터 SQL
 
@@ -291,8 +319,8 @@ Native 실행은 테스트 계약 statement의 `native="true"` 설정을 적용�
 | --- | --- |
 | `ContractBasePath` | dbclient XML 계약 루트 목록입니다. |
 | `DataSource` | 애플리케이션/프로젝트별 DB provider와 연결 문자열입니다. |
-| `DefaultCommandTimeout` | statement의 `timeout`이 음수일 때 적용되는 기본 SQL 제한 시간입니다. 생략하거나 파싱에 실패하면 현재 매퍼는 `0`을 사용합니다. |
-| `IsContractFileWatching` | 계약 파일 변경 감시 여부입니다. |
+| `DefaultCommandTimeout` | statement에 `timeout`이 없거나 음수이거나 숫자로 읽을 수 없을 때 적용되는 기본 SQL 제한 시간(초)입니다. `timeout="0"`을 명시하면 제한 없음(ADO.NET의 0)으로 실행합니다. |
+| `IsContractFileWatching` | 계약 파일 변경 감시 여부입니다. 파일이 바뀌면 그 파일의 statement를 다시 적재하고, 파일에서 지웠거나 `use="N"`으로 바꾼 statement는 캐시에서도 제거합니다. |
 | `IsTransactionLogging` | 요청/응답 거래 로그 기록 여부입니다. |
 | `IsProfileLogging` | DB provider 호출 프로파일 로그 기록 여부입니다. |
 | `SubscribeAction` | 기본 수신 이벤트는 `dbclient.Events.DbClientRequest`, `dbclient.Events.ManagedRequest`입니다. |

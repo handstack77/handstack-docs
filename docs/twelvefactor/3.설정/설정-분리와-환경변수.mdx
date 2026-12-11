@@ -25,7 +25,7 @@ Linux/macOS에서는 shell 스크립트 또는 PowerShell Core를 사용할 수 
 ./env.ps1
 ```
 
-팀에서 어떤 스크립트를 표준으로 쓰든 결과적으로 `HANDSTACK_SRC`와 `HANDSTACK_HOME`이 명확히 설정되어야 합니다.
+팀에서 어떤 스크립트를 표준으로 쓰든 결과적으로 `HANDSTACK_SRC`와 `HANDSTACK_HOME`이 명확히 설정되어야 합니다. `env.*`는 어느 디렉터리에서 실행해도 스크립트가 있는 디렉터리를 `HANDSTACK_SRC`로, 그 상위의 `build/handstack`을 `HANDSTACK_HOME`으로 설정하고, `install.*`는 이미 설정된 `HANDSTACK_HOME`이 있으면 그 값을 유지합니다.
 
 ## 설정 파일 분리
 

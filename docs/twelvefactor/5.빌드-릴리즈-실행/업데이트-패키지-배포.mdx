@@ -97,9 +97,8 @@ publish-package compress --publishpath=..\publish\win-x64\handstack --makefile=.
 | `--ack-path` | `ack` 실행 파일. 기본값은 `app/ack`(Windows는 `.exe`) |
 | `--initial-version` | `version.json`이 없을 때의 기본 버전 (기본 `1.0.0`) |
 | `--ack-process-id` | 업데이트 대상으로 이미 실행 중인 `ack`의 프로세스 ID |
-| `--health-url` | 헬스 체크 URL. 값은 받지만 현재 업데이트 후 헬스체크 호출은 하지 않습니다 |
 
-**업데이트를 건너뛰고 바로 `ack`를 실행하는 경우**: `--manifest-url`이 없음, 매니페스트 조회 실패, 서버 최신 버전이 현재보다 낮음(다운그레이드 방지), 적용할 패키지가 없음. 패키지 적용 중 오류가 나면 **`ack`를 다시 실행하지 않고 종료**하며 자동 복원도 하지 않습니다. 백업은 `backup/<timestamp>/<version>/` 아래에 남습니다.
+**업데이트를 건너뛰는 경우**: `--manifest-url`이 없음, 매니페스트 조회 실패, 서버 최신 버전이 현재보다 낮음(다운그레이드 방지), 적용할 패키지가 없음. 이 경로는 `ack`를 기동하지 않고 종료 코드 0으로 끝납니다. 패키지 적용 중 오류가 나면 이번 실행에서 바꾼 파일을 `backup/<timestamp>/<version>/`의 백업에서 역순으로 복원하고(새로 만든 파일은 삭제, `version.json`은 그대로), **`ack`를 다시 실행하지 않고 종료 코드 1로 종료**합니다. 마이그레이션 스크립트가 바꾼 DB 등 파일 밖의 변경은 되돌리지 않습니다.
 
 **적용 순서**:
 
@@ -107,10 +106,12 @@ publish-package compress --publishpath=..\publish\win-x64\handstack --makefile=.
 2. 디스크 여유 용량을 검사합니다.
 3. `staging/apply/<timestamp>/downloads/<version>`에 ZIP을 내려받고 `extracted/<version>`에 풉니다. 버전이 낮은 순으로 모두 준비합니다.
 4. ZIP 옆 `.txt` 목록을 읽고 ZIP 크기와 SHA-256을 검증합니다. 매니페스트의 `maintenanceMode`가 `true`이면 SHA-256 검증을 건너뜁니다.
-5. 매니페스트의 `mandatory`가 `true`이고 `--ack-process-id`가 있으면 실행 중인 `ack`를 강제 종료합니다.
+5. 매니페스트의 `mandatory`가 `true`이고 `--ack-process-id`가 있으면 실행 중인 `ack`를 `Kill()`로 종료하고 최대 30초 기다립니다. 종료에 실패하면 파일을 바꾸지 않고 실패로 끝납니다. `ack`가 updater를 자식으로 띄우므로 프로세스 트리 종료는 쓰지 않습니다.
 6. 대상 파일이 있으면 백업한 뒤 `C`·`U` 항목은 복사하고 `D` 항목은 삭제하며, 비게 된 상위 디렉터리는 정리합니다.
 7. 버전별 마이그레이션 스크립트가 있으면 실행합니다.
-8. 성공하면 `app/version.json`을 최신 버전으로 저장하고 `ack`를 다시 시작합니다. 단 `mandatory`가 `false`이고 `--ack-process-id`로 이미 실행 중인 `ack`가 있으면 재기동은 건너뜁니다.
+8. 성공하면 `app/version.json`을 최신 버전으로 저장하고 이번에 적용한 버전의 `downloads`·`extracted`를 삭제하며 `backup/`은 최근 3개만 남깁니다. 그 뒤 `ack`를 다시 시작합니다. 단 `mandatory`가 `false`이고 `--ack-process-id`로 이미 실행 중인 `ack`가 있으면 재기동은 건너뜁니다.
+
+**버전과 캐시**: 버전은 `major.minor[.build[.revision]]` 2~4자리 숫자이며 빠진 자리는 0으로 보고 비교합니다(`2026.12.2.10`은 `2026.12.2.9`보다 높음). 이미 풀어 둔 `extracted/<version>`은 옆의 `<version>.extracted.json`에 기록된 패키지 SHA-256이 매니페스트의 `PackageSha256`과 같을 때만 재사용하고, 아니면 지우고 다시 내려받아 검증합니다. 업데이트가 실패하면 재시도를 위해 캐시를 남깁니다.
 
 **설치 허용 경로**: `app`, `assemblies`, `hosts`, `tools`, `modules`, `data`. `data`는 updater가 허용하지만 `publish-package`의 표준 대상에는 없습니다.
 
@@ -119,7 +120,7 @@ publish-package compress --publishpath=..\publish\win-x64\handstack --makefile=.
 **로그와 오류 보고**: 로컬 로그는 `log/update/updater.log`입니다. `--error-url`이 있으면 `message`, `source=updater`, `version`, `updater.log`를 multipart form으로 `POST`합니다.
 
 :::note 소스와 가이드가 다른 부분
-저장소의 `PUBLISH.md`는 `--wait-for-process-id` 옵션과 "`mandatory`는 쓰이지 않는다"고 적고 있지만, 현재 updater 소스는 `--ack-process-id`를 받고 `mandatory`로 강제 종료와 재기동 여부를 정합니다. 위 설명은 소스 기준입니다.
+이전 `PUBLISH.md`는 `--wait-for-process-id` 옵션과 "`mandatory`는 쓰이지 않는다"고 적었지만, 현재 updater 소스는 `--ack-process-id`를 받고 `mandatory`로 강제 종료와 재기동 여부를 정합니다. 위 설명은 소스 기준입니다.
 :::
 
 ## 5. 실행 중인 ack에서 updater 시작

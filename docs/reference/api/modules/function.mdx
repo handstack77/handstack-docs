@@ -148,6 +148,7 @@ namespace HDS.Function.ABC            // {ApplicationID}.Function.{header projec
 ```
 
 - 메서드는 `DataSet?`(또는 `async Task<DataSet?>`)를 반환하고 `(List<DynamicParameter> dynamicParameters, DataContext dataContext)`를 받습니다. 업무 모듈 엔티티를 쓰면 `referenceModuleID`를 지정하고 해당 모듈 네임스페이스를 `using`합니다.
+- 메서드가 `null`을 반환하면(`async Task<DataSet?>`가 `null` 결과로 끝나는 경우 포함) 성공이 아니라 `EntryType, EntryMethod 반환 결과 확인 필요` 오류로 응답합니다. 결과가 없을 때는 `null` 대신 테이블이 없는 빈 `DataSet`을 반환하세요.
 - `dataContext`에서 `functionHeader.Configuration`(모듈 설정), `globalID`, `environment`, `featureSQLPath`, `logger`를 쓸 수 있습니다. 키 값은 로그에 남기지 마세요.
 - 클래스 이름이나 네임스페이스가 header의 project·transaction과 다르면 `EntryType, EntryMethod 확인 필요` 오류가 납니다. 어긋난 기존 함수는 `entryType`을 명시했을 수 있으니 그대로 복사하지 마세요.
 
@@ -241,6 +242,8 @@ class ABC020:
 | `PythonFunctionConfig` | Python DLL 사용 여부, DLL 경로, 로그와 파일 감시 설정입니다. |
 | `FunctionSource` | 함수에서 사용할 데이터 원본, 연결 문자열, 작업 디렉터리입니다. |
 | `IsContractFileWatching` | 함수 계약 파일 변경 감시 여부입니다. |
+| `DefaultCommandTimeout` | command의 `timeout`이 0 이하이거나 없을 때 적용하는 제한 시간(초)입니다. 기본 30입니다. |
+| `MaxCommandTimeout` | command `timeout`의 상한(초)입니다. 기본 300이며 계약 값이 이를 넘으면 상한으로 줄입니다. |
 
 `FunctionSource` 예시는 다음과 같습니다.
 
@@ -282,7 +285,7 @@ class ABC020:
 
 ## Python 런타임 메모
 
-Python 함수는 `PythonFunctionConfig.EnablePythonDLL=true`일 때 지정된 Python DLL을 로드합니다. Windows에서는 `python313.dll` 또는 설치 버전에 맞는 DLL 경로를, Linux/macOS에서는 `libpython` 경로를 실제 환경에 맞춰 지정합니다.
+Python 함수는 `PythonFunctionConfig.EnablePythonDLL=true`일 때 지정된 Python DLL을 로드합니다. 파이썬 엔진은 첫 호출에 한 번만 초기화하고 종료하지 않으며, 계약 소스(`.fnc`)가 바뀌면 다음 호출에서 모듈을 다시 불러옵니다. `PythonDLLFilePath`는 파일 경로이므로 부모 폴더만 만들고 DLL 이름의 폴더는 만들지 않습니다. Windows에서는 `python313.dll` 또는 설치 버전에 맞는 DLL 경로를, Linux/macOS에서는 `libpython` 경로를 실제 환경에 맞춰 지정합니다.
 
 ```json
 {
@@ -298,4 +301,5 @@ Python 함수는 `PythonFunctionConfig.EnablePythonDLL=true`일 때 지정된 Py
 - 함수 코드는 서버에서 실행되므로 외부 패키지, 파일 접근, 네트워크 접근 권한을 배포 단위로 검토합니다.
 - `EnableFileWatching`은 개발 생산성에는 좋지만 운영 환경에서는 의도치 않은 reload를 막기 위해 신중히 사용합니다.
 - Node.js 단일 스레드 설정과 timeout은 장시간 작업 또는 CPU 작업에서 병목이 될 수 있습니다.
+- command `timeout`을 생략하거나 0으로 두면 무제한이 아니라 `DefaultCommandTimeout`(기본 30초)이 적용되고, `MaxCommandTimeout`(기본 300초)을 넘길 수 없습니다. Node.js는 시간 초과 시 실행을 취소하지만 C#·Python은 호출자에게 시간 초과 응답만 돌려주며 이미 실행 중인 코드는 중단되지 않습니다.
 - 작업 디렉터리에는 임시 파일과 실행 결과가 남을 수 있으므로 정리 정책을 둡니다.

@@ -109,12 +109,14 @@ ApplicationID|ProjectID|CommandType|Environment
 | --- | --- |
 | `AllowRequestTransactions` | 애플리케이션별 요청 허용 프로젝트 범위입니다. |
 | `PublicTransactions` | 인증 없이 공개할 거래 범위입니다. |
-| `AvailableEnvironment` | 허용할 실행 환경 구분입니다. |
+| `AvailableEnvironment` | 허용할 실행 환경 구분입니다. 배열 또는 쉼표로 구분한 문자열(`"D,S"`)을 받습니다. 코드는 `P`(운영), `D`(개발), `S`(스테이징), `T`(테스트)입니다. |
+| `EnforceServerEnvironment` | 기본 `false`. `true`이면 요청 `environment`가 서버 실행 환경과 다른 거래를 거부합니다. 시작할 때 `AvailableEnvironment`와 `RoutingCommandUri` 키의 환경이 어긋나면 경고 로그를 남깁니다. |
 | `RoutingCommandUri` | CommandType과 환경별 실행 모듈 URL입니다. |
 | `IsValidationRequest` | 분산 캐시 기반 요청 검증 사용 여부입니다. |
 | `UseApiAuthorize` | API 인증 토큰 검사 사용 여부입니다. |
 | `IsCodeDataCache`, `CodeDataCacheTimeout` | 코드/기초 데이터 캐시 설정입니다. |
 | `IsTransactAggregate`, `IsTransactAggregateRolling` | 거래 집계 저장과 롤링 방식입니다. |
+| `IsLogServer`, `LogServerUrl`, `ModuleLogFilePath` | 거래 로그를 로그 서버로 보낼지 정합니다. `IsLogServer=false`이면 `ModuleLogFilePath`(기본값 `transaction.log`)의 파일에 일 단위로 기록합니다. |
 | `DynamicWorkflowTransaction`, `DynamicWorkflowServices` | 동적 workflow 실행 허용 거래와 서비스 범위입니다. |
 
 ## 요청 출처 및 API 키 검증
@@ -173,7 +175,8 @@ workflow는 여러 거래 단계를 하나의 요청으로 묶습니다. 계약 
 개발자가 확인해야 할 핵심 규칙은 다음과 같습니다.
 
 - `transaction.dataFormat`이 비어 있으면 `J`로 처리하며, `J`와 `T`만 허용합니다.
-- `environment`는 `AvailableEnvironment`에 포함되어야 합니다.
+- `environment`는 `AvailableEnvironment`에 포함되어야 하며, `EnforceServerEnvironment`가 `true`이면 서버 실행 환경과도 같아야 합니다.
+- `loadOptions.encryptionType`은 비어 있거나 `P`(평문)만 지원하며, 다른 값은 `암호화 구분코드는 지원하지 않습니다`로 거부합니다.
 - `AllowRequestTransactions`, `PublicTransactions`, `AccessScreenID` 규칙을 통과해야 합니다.
 - `X-Workflow-Contract`로 일회성 workflow를 보낼 때는 BearerToken과 `DynamicWorkflow` claim, 서버 설정의 동적 workflow 허용 범위를 모두 만족해야 합니다.
 - `InputMappings`, `OutputMappings`, `Assertions`는 단계 간 데이터 전달과 검증 실패 처리를 결정합니다.

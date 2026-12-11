@@ -53,6 +53,8 @@ pwsh -NoProfile -File tests/run-optimization.ps1 -Mode Smoke
 
 운영체제와 아키텍처에 맞게 `win`, `linux`, `osx`와 `x64`, `arm64` 등을 선택합니다. 산출물은 실행 서버에 복사 가능한 형태여야 하며, 빌드 서버의 임시 파일에 의존하지 않아야 합니다.
 
+`publish.bat`, `publish.ps1`, `publish.sh`는 `HANDSTACK_SRC`·`HANDSTACK_HOME`이 비어 있으면 스크립트 위치 기준 기본값(`HANDSTACK_HOME`은 `../build/handstack`)을 씁니다(릴리스 CI가 이에 의존). 값이 설정돼 있는데 `HANDSTACK_SRC`가 없는 폴더·루트이거나 `HANDSTACK_HOME`·출력 경로가 루트이면 삭제 전에 종료 코드 1로 중단합니다. `publish.bat`은 각 `dotnet` 단계가 실패하면 성공 메시지 없이 종료 코드 1로 끝납니다.
+
 ### GitHub Release 자동 게시
 
 공개 릴리스의 `win-x64.zip`, `linux-x64.zip`, `osx-arm64.zip`은 소스 저장소의 `.github/workflows/release.yml`(GitHub Actions)이 만듭니다. `windows-latest` 러너에서 위 `publish.ps1`을 세 대상으로 실행하고 `<rid>.zip`으로 묶어 GitHub Release에 올립니다. 릴리스 본문은 `.github/release-notes/<태그>.md`를 사용합니다.
