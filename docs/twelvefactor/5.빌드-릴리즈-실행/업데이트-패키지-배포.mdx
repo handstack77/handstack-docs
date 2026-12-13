@@ -74,9 +74,15 @@ publish-package compress --publishpath=..\publish\win-x64\handstack --makefile=.
 
 ## 3. deploy에 올리기
 
-[deploy 호스트](/docs/reference/api/운영-호스트#deploy)의 `POST /api/update-packages`로 ZIP을 올립니다. 올린 뒤 `/release/manifest.json`과 `/release/packages/<zip>`이 열리는지 확인합니다. `Deploy:ManagementKey`가 비어 있으면 이 업로드에 인증이 없으니 운영 전에 키를 설정하세요.
+[deploy 호스트](/docs/reference/api/운영-호스트#deploy)의 `POST /api/update-packages`로 ZIP을 올립니다. 올린 뒤 `/release/manifest.json`과 `/release/packages/<zip>`이 열리는지 확인합니다. 업로드에는 `X-Deploy-Key` 헤더가 필요하고, `Deploy:ManagementKey`(16자 이상)를 설정하지 않으면 업로드를 모두 거부합니다. `deploy`는 매니페스트의 패키지마다 서명을 붙입니다([deploy](/docs/reference/api/운영-호스트#deploy)).
+
+Windows에서는 실행 중인 updater가 자기 파일을 덮어쓸 수 없어 `tools/updater`가 들어 있는 패키지는 적용에 실패합니다. 목록을 만들 때 `--exclude=tools/updater/**`로 제외하세요.
 
 ## 4. updater가 적용하는 방식
+
+:::info 설치 전에 공개 키를 넣으세요
+`tools/updater/update-public-key.pem`(deploy의 공개 키)이 없거나 패키지 서명이 없거나 틀리면 updater는 업데이트를 거부합니다. 서명 검증이 없던 updater를 쓰는 설치는 `tools/updater/` 폴더를 새 버전으로 직접 교체해야 검증이 적용됩니다.
+:::
 
 `updater`는 HandStack의 시작 진입점입니다. 설치 루트를 계산하고, `app/version.json`을 확인하거나 만들고, 매니페스트를 조회해 현재 버전보다 높은 패키지를 내려받아 적용한 뒤 `ack`를 다시 실행합니다.
 
@@ -105,11 +111,11 @@ publish-package compress --publishpath=..\publish\win-x64\handstack --makefile=.
 1. `staging/update.lock`으로 잠급니다.
 2. 디스크 여유 용량을 검사합니다.
 3. `staging/apply/<timestamp>/downloads/<version>`에 ZIP을 내려받고 `extracted/<version>`에 풉니다. 버전이 낮은 순으로 모두 준비합니다.
-4. ZIP 옆 `.txt` 목록을 읽고 ZIP 크기와 SHA-256을 검증합니다. 매니페스트의 `maintenanceMode`가 `true`이면 SHA-256 검증을 건너뜁니다.
+4. ZIP 옆 `.txt` 목록을 읽고 ZIP 크기와 SHA-256을 검증합니다. 매니페스트의 `maintenanceMode`와 관계없이 항상 검증합니다. 내려받기 전에는 공개 키로 패키지별 `packageSignature`를 확인합니다.
 5. 매니페스트의 `mandatory`가 `true`이고 `--ack-process-id`가 있으면 실행 중인 `ack`를 `Kill()`로 종료하고 최대 30초 기다립니다. 종료에 실패하면 파일을 바꾸지 않고 실패로 끝납니다. `ack`가 updater를 자식으로 띄우므로 프로세스 트리 종료는 쓰지 않습니다.
 6. 대상 파일이 있으면 백업한 뒤 `C`·`U` 항목은 복사하고 `D` 항목은 삭제하며, 비게 된 상위 디렉터리는 정리합니다.
 7. 버전별 마이그레이션 스크립트가 있으면 실행합니다.
-8. 성공하면 `app/version.json`을 최신 버전으로 저장하고 이번에 적용한 버전의 `downloads`·`extracted`를 삭제하며 `backup/`은 최근 3개만 남깁니다. 그 뒤 `ack`를 다시 시작합니다. 단 `mandatory`가 `false`이고 `--ack-process-id`로 이미 실행 중인 `ack`가 있으면 재기동은 건너뜁니다.
+8. 성공하면 `app/version.json`을 적용한 패키지 중 가장 높은 버전으로 저장하고 이번에 적용한 버전의 `downloads`·`extracted`를 삭제하며 `backup/`은 최근 3개만 남깁니다. 그 뒤 `ack`를 다시 시작합니다. 단 `mandatory`가 `false`이고 `--ack-process-id`로 이미 실행 중인 `ack`가 있으면 재기동은 건너뜁니다.
 
 **버전과 캐시**: 버전은 `major.minor[.build[.revision]]` 2~4자리 숫자이며 빠진 자리는 0으로 보고 비교합니다(`2026.12.2.10`은 `2026.12.2.9`보다 높음). 이미 풀어 둔 `extracted/<version>`은 옆의 `<version>.extracted.json`에 기록된 패키지 SHA-256이 매니페스트의 `PackageSha256`과 같을 때만 재사용하고, 아니면 지우고 다시 내려받아 검증합니다. 업데이트가 실패하면 재시도를 위해 캐시를 남깁니다.
 
@@ -143,10 +149,10 @@ GET /manifest?launch=true&manifestUrl=http://localhost:8520/release/manifest.jso
 1. `./publish.ps1 win publish Release x64`로 기준 산출물을 만듭니다.
 2. `publish-package make`로 전체 목록을 만들고 이전 목록이 있으면 `deploy-diff`로 변경분을 만듭니다.
 3. `compress`로 `deploy-YYYY.MM.NNN.zip`을 만들고 전체 목록 `deploy-filelist.txt`를 보관합니다.
-4. deploy에 올리고 `/release/manifest.json`과 `/release/packages/<zip>`을 확인합니다.
+4. deploy에 올리고 `/release/manifest.json`(`packageSignature` 포함)과 `/release/packages/<zip>`을 확인합니다. 각 설치의 `tools/updater/update-public-key.pem`이 deploy의 공개 키와 같은지도 확인합니다.
 5. updater를 진입점으로 시작하거나 실행 중인 `ack`에 `/manifest?launch=true…`를 호출합니다.
 6. 적용 후 `app/version.json`, `log/update/updater.log`, deploy의 `errors` 폴더를 확인합니다.
-7. 적용에 실패하면 `backup/<timestamp>/` 백업으로 사람이 복원합니다. 자동 복원은 없습니다.
+7. 적용에 실패하면 updater가 바꾼 파일을 자동으로 복원합니다. 로그에 `롤백 일부 실패`가 있거나 마이그레이션이 바꾼 DB 등은 사람이 복원합니다.
 
 ## 현재 구현의 제한
 

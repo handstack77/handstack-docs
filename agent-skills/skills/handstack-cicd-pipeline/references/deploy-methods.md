@@ -37,7 +37,8 @@
 - `publish.*`는 대상 폴더와 홈의 `contracts`를 삭제하므로 **격리된 `HANDSTACK_HOME`에서 실행**한다. 기본 산출물에는 `hosts/`(agent·deploy·forbes)가 없다(`publish.ps1`에서 해당 게시가 주석 처리됨). **[소스 확인]**
 - `--publishpath`는 `…/publish/win-x64`가 아니라 `…/publish/win-x64/handstack` 자체여야 한다. 다음 배포의 `--prevfile`은 diff 목록이 아니라 **전체 목록 `deploy-filelist.txt`**이므로 매 배포마다 보관한다.
 - 표준 ZIP은 `app`, `assemblies`, `hosts`, `tools`, `modules` 다섯 영역만 만든다. `contracts/`와 루트 파일(`install.*`, `THIRD-PARTY-NOTICES.md`)은 포함되지 않으므로 계약은 별도 방식(폴더 반영, 계약 동기화)으로 배포한다.
-- **`deploy`의 `ManagementKey`가 비어 있으면 업로드가 인증 없이 허용된다**(키 미설정이면 필터가 통과). 운영은 키를 환경 변수로 주입하고 업로드 경로를 내부망이나 승인된 러너로 제한한다. **[소스 확인]**
+- `deploy`의 `ManagementKey`가 비어 있으면 업로드를 거부하고, 16자 미만이거나 `CHANGE-THIS`가 들어 있으면 기동에 실패한다. 운영은 키를 환경 변수로 주입하고 업로드 경로를 내부망이나 승인된 러너로 제한한다. **[소스 확인]**
+- `deploy`는 패키지마다 `packageSignature`를 붙이고, `updater`는 `tools/updater/update-public-key.pem`이 없거나 서명이 틀리면 업데이트를 거부한다. `maintenanceMode`는 검증에 영향이 없다. Windows에서는 `tools/updater`가 든 패키지가 적용에 실패하므로 `--exclude=tools/updater/**`로 제외한다. **[소스 확인]**
 - 적용 중 오류가 나면 이번 실행에서 바꾼 파일을 `backup/<시각>/<버전>/`에서 자동 복원하고(새로 만든 파일은 삭제, `version.json` 유지) 종료 코드 1로 끝나며 **`ack`는 다시 띄우지 않는다**. 마이그레이션 스크립트가 바꾼 DB 등 파일 밖 변경은 복원되지 않고, 복원 도중 실패하면 로그에 `롤백 일부 실패`가 남아 수동 복원이 필요하다. 실패 시 실행 중이던 프로세스가 이미 종료된 상태일 수 있으므로 모니터링과 재기동 절차를 둔다. **[소스 확인]**
 - 매니페스트의 `mandatory`는 현재 소스에서 쓰인다. `true`이고 `--ack-process-id`가 있으면 updater가 적용 직전에 `ack`를 `Kill()`로 종료하고 30초까지 기다리며(실패하면 파일을 바꾸지 않고 종료 코드 1), `false`이면 `ack`를 종료하지도 재기동하지도 않는다(파일 잠금과 재시작 순서는 파이프라인 책임). `PUBLISH.md`의 "`mandatory` 미사용" 서술은 낡았다. `--health-url` 옵션은 제거됐고 업데이트 후 헬스체크는 파이프라인이 한다. **[소스 확인]**
 - 실행 중인 `ack`에서 updater를 띄우는 `/manifest?launch=true`는 `AppSettings:IsAutoUpdate=true`(기본 `false`)가 전제이고 아니면 `403`이다. 그 설정을 사용자 요청 없이 켜지 않는다. **[소스 확인]**

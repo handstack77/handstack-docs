@@ -30,7 +30,7 @@ RULES = {
     "docker-base": ("WARN", "Dockerfile 기반 이미지 .NET 버전이 프로젝트 TargetFramework보다 낮음"),
     "docker-unpinned": ("WARN", "고정되지 않은 이미지/다운로드(latest) — 재현 가능한 빌드를 위해 버전 고정"),
     "docker-pipe-shell": ("WARN", "다운로드 내용을 바로 셸에서 실행(curl | sh) — 체크섬 검증 후 실행"),
-    "manage-key-empty": ("WARN", "ManagementKey가 비어 있음 — 배포 호스트 업로드 API가 인증 없이 열림(운영은 키 설정과 네트워크 제한)"),
+    "manage-key-empty": ("WARN", "ManagementKey가 비어 있음 — 배포 호스트는 업로드를 거부하고 agent는 시작하지 않음(환경 변수로 16자 이상 주입)"),
     "dev-signin": ("WARN", "IsEnabledDevAutoSignIn=true — 개발(D) 환경에서만 허용"),
     "hardcoded-home": ("INFO", "절대 경로 하드코딩 — 환경 변수(HANDSTACK_HOME 등)나 매개변수로 받으면 재사용 가능"),
 }
