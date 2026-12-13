@@ -334,9 +334,9 @@ transact 모듈의 module.json에서 허용한 클라이언트만 호출합니�
 
 
 
-- AuthorizationKey: 기본값 (SystemID + RunningEnvironment + HostName == HANDSTACKDHOSTNAME)
+- AuthorizationKey: 비워 두면 HostAccessID에서 유도한 값 (서버마다 다름)
 
-- AllowClientIP: *
+- AllowClientIP: 기본값 빈 목록 (같은 PC 요청은 키 없이 호출 가능)
 
 ---
 

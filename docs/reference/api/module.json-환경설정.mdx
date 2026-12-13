@@ -44,7 +44,8 @@ description: 모듈 폴더의 module.json 최상위 키와 ModuleConfig 공통 �
 | 키 | 의미 |
 |---|---|
 | `SystemID` | 시스템 식별자. 거래 요청의 시스템 ID와 비교합니다([인증과 권한](/docs/reference/거래-오류-메시지#서버-인증과-권한)) |
-| `ManagedAccessKey`, `AuthorizationKey` | 모듈 관리 API 접근 키. 비밀입니다 |
+| `ManagedAccessKey`, `AuthorizationKey` | 모듈 관리 API 접근 키. 비밀입니다. `AuthorizationKey`가 비면 `HostAccessID`에서 유도한 값을 씁니다 |
+| `AllowClientIP` | 키 없이 호출할 수 있는 IP 목록. 기본값은 빈 목록이고 `"*"`를 명시하면 모든 IP를 허용합니다. 같은 PC 요청은 목록과 관계없이 통과합니다 |
 | `EncryptionAES256Key` | AES-256 암호화 키. 비밀입니다 |
 | `ModuleConfigurationUrl` | 모듈 설정을 원격에서 받을 주소 |
 | `BusinessServerUrl` | 거래를 실행할 `transact` 주소(`…/transact/api/transaction/execute`) |

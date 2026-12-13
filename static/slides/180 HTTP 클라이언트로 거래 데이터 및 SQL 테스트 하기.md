@@ -248,7 +248,7 @@ Postman은 API 개발 및 테스트를 위한 강력한 GUI 도구입니다.
 `dbclient` 모듈을 통해 직접 SQL을 실행하고 테스트합니다.
 
 - `dbclient`의 `AuthorizationKey`와 요청의 인증 값을 일치시킵니다.
-- 예제 키 `HANDSTACKDHOSTNAME`은 로컬 실습용입니다. 운영 키로 사용하지 않습니다.
+- 같은 PC에서 호출하면 키 없이 통과합니다. 다른 PC에서 호출하려면 `AuthorizationKey` 헤더에 모듈 설정 키를 넣습니다.
 - Method: `POST`
 - URL: `http://localhost:8421/dbclient/api/query`
 - Headers: `Content-Type: application/json`

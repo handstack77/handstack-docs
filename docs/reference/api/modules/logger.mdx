@@ -22,6 +22,8 @@ sidebar_position: 40
 | `GET` | `/logger/api/log/list` | 저장된 로그 목록을 조회합니다. |
 | `GET` | `/logger/api/log/detail` | 로그 상세 정보를 조회합니다. 날짜별 파일 모드에서는 `logDate`(yyyy-MM-dd)를 함께 보냅니다. |
 
+세 API는 같은 PC에서 프록시 헤더 없이 들어온 요청, `AuthorizationKey` 헤더가 일치하는 요청, `AllowClientIP`에 등록된 IP의 요청만 받으며 그 밖에는 `400`을 돌려줍니다. `AuthorizationKey`가 비어 있으면 `HostAccessID`에서 유도한 값을 씁니다. 다른 서버의 모듈이 이 logger로 로그를 보내려면 그 서버 IP를 `AllowClientIP`에 등록하세요. 규칙은 [계약 관리 API 공통 규칙](/docs/reference/api/modules/transact#계약-관리-api-공통-규칙)과 같습니다.
+
 ## 핵심 구현
 
 - `Areas/logger/Controllers/LogController.cs`: 로그 저장/조회 API 진입점입니다.

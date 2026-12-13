@@ -41,10 +41,14 @@ sidebar_position: 60
 
 `transact`에는 코드 데이터 캐시 키를 보는 `cache-keys`, 계약을 base64 JSON으로 조회하는 `get`, `test`도 있습니다.
 
-**인증**: 위 API는 `AuthorizationKey`가 모듈 설정 `AuthorizationKey`와 같거나, 호출 IP가 모듈 설정 `AllowClientIP`(`*` 포함)에 있으면 통과합니다. 통과하지 못하면 본문 없는 `400 Bad Request`가 돌아옵니다. `401`이 아니라 `400`이므로 키 불일치와 `AllowClientIP` 누락을 먼저 확인하세요. `AuthorizationKey` 값은 호출이 루프백(로컬)이면 쿼리, 폼, 경로 값, 헤더 순으로 찾고, 원격이면 요청 헤더에서만 읽습니다.
+**인증**: 위 API는 아래 셋 중 하나이면 통과합니다. 통과하지 못하면 본문 없는 `400 Bad Request`가 돌아옵니다. `401`이 아니라 `400`이므로 키 불일치와 `AllowClientIP` 누락을 먼저 확인하세요.
 
-- `AllowClientIP`의 기본값 `*`는 개발용입니다. 운영에서는 호출 IP로 좁히세요.
-- `transact`의 관리 API는 `SecurityHardening.LockdownMetadataEndpoints`가 `true`이면 `AllowClientIP`의 `*` 와일드카드만으로는 통과하지 못하고, 키가 일치하거나 명시적으로 등록한 IP여야 합니다.
+1. 같은 PC에서 온 요청입니다. 연결 IP가 루프백이거나 서버의 수신 주소와 같고 `X-Forwarded-For`·`Forwarded`·`X-Real-IP` 같은 프록시 헤더가 없으면 키 없이 통과합니다.
+2. `AuthorizationKey` 요청 헤더가 모듈 설정 `AuthorizationKey`와 같습니다. 키는 헤더로만 읽고 쿼리·폼·경로 값은 받지 않습니다. 모듈 설정이 비어 있으면 `HostAccessID`에서 유도한 값을 쓰며, 같은 프로세스의 모듈과 `transact`는 같은 값을 씁니다. 서버가 다르면 양쪽에 같은 `AuthorizationKey`를 명시하세요.
+3. 호출 IP(`X-Forwarded-For` 우선)가 모듈 설정 `AllowClientIP`에 있습니다. 기본값은 빈 목록이며 `*`를 명시하면 모든 IP를 허용합니다.
+
+- `AllowClientIP`의 기본값은 빈 목록입니다. `*`를 명시하면 모든 IP를 허용하는 이전 동작이므로 운영에서는 호출 IP로 좁히세요. 같은 PC 요청은 목록과 관계없이 통과합니다.
+- `transact`의 관리 API는 `SecurityHardening.LockdownMetadataEndpoints`가 `true`이면 `AllowClientIP`의 `*` 와일드카드로는 통과하지 못하고, 같은 PC 요청이거나 키가 일치하거나 명시적으로 등록한 IP여야 합니다. `ManagedController`의 `reset-contract`, `string-encrypt`, `string-decrypt`도 같은 기준입니다.
 - `refresh`는 운영 캐시를 바꾸므로 승인된 환경과 요청 범위에서만 호출합니다. 인증을 우회하려고 `AllowClientIP`나 공개 거래 범위를 넓히지 마세요.
 
 ## 핵심 구현

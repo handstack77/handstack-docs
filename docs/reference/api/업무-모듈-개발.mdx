@@ -76,7 +76,7 @@ public class ModuleInitializer : IModuleInitializer
 ```
 
 - 설정 파일 누락이나 역직렬화 실패는 `FileNotFoundException`·`FileLoadException`으로 **시작을 중단**하는 것이 기존 모듈의 방식입니다. 조용히 기본값으로 넘기지 마세요.
-- `AuthorizationKey`가 비어 있을 때 `SystemID + RunningEnvironment + HostName` 같은 파생 값을 쓰는 모듈이 많습니다. 운영에서는 명시 값을 환경 변수로 주입하세요.
+- `AuthorizationKey`가 비어 있으면 `ModuleAuthorization.ResolveAuthorizationKey`가 `HostAccessID`에서 유도한 값을 돌려줍니다(`forwarder`는 예외로 `SystemID + RunningEnvironment + HostName`). 서버가 다르면 키가 다르므로 서버 간 호출에는 명시 값을 환경 변수로 주입하세요.
 - 로그는 Serilog 구조화 로그로 카테고리를 첫 인자로 씁니다: `Log.Logger.Error("[{LogCategory}] 메시지", "{ModuleID} ModuleInitializer/ConfigureServices")`.
 
 ## 설정 엔티티
@@ -104,7 +104,7 @@ public partial class ManagedController(...) : BaseController
 }
 ```
 
-- 모듈 관리 API는 `RequestOriginActionFilter`(`AppSettings:Security:RequestOriginApiAccess`)와 모듈의 `IsAllowAuthorization()`을 모두 통과해야 합니다. 판정 규칙(`AuthorizationKey` 일치 또는 `AllowClientIP`, 실패 시 `400`)은 [계약 관리 API 공통 규칙](/docs/reference/api/modules/transact#계약-관리-api-공통-규칙)을 보세요.
+- 모듈 관리 API는 `RequestOriginActionFilter`(`AppSettings:Security:RequestOriginApiAccess`)와 모듈의 `IsAllowAuthorization()`을 모두 통과해야 합니다. 판정 규칙(같은 PC 요청, `AuthorizationKey` 헤더 일치, `AllowClientIP` 중 하나. 실패 시 `400`)은 `HandStack.Web.Authorization.ModuleAuthorization.IsAllowed`에 있으며 모듈의 `IsAllowAuthorization()`은 이를 호출만 합니다. 규칙은 [계약 관리 API 공통 규칙](/docs/reference/api/modules/transact#계약-관리-api-공통-규칙)을 보세요.
 - `RequestOriginActionFilter`를 붙이는 위치는 모듈마다 다릅니다. 컨트롤러 클래스 또는 보호할 메서드에 붙입니다. 새 컨트롤러는 같은 모듈의 기존 패턴을 따르세요.
 - 업무 API(거래 실행 등)의 인증과 권한은 transact 계약(`Authorize`, `Roles`, `AccessScreenID`)에 둡니다. 인증 없이 데이터를 노출하는 컨트롤러를 만들지 마세요.
 - 장시간 작업에서 `lock`을 오래 잡지 말고, 예외는 로그에 남긴 뒤 일반 메시지로 응답하세요(스택·경로를 노출하지 않습니다).
@@ -126,7 +126,7 @@ public partial class ManagedController(...) : BaseController
 ## 체크리스트
 
 - `ModuleID` = 폴더 = 어셈블리 = `module.json` 이름이고 `LoadModules`에 등록했습니다(`rdy`로 정적 결합하려면 프로젝트 참조도).
-- 설정 누락 시 시작을 중단하고, 비밀은 환경 변수로 주입하며, 기본 `AllowClientIP`와 키를 운영에서 좁혔습니다.
+- 설정 누락 시 시작을 중단하고, 비밀은 환경 변수로 주입하며, `AllowClientIP`에 `*`를 두지 않았고 서버 간 호출에는 `AuthorizationKey`를 명시했습니다.
 - 컨트롤러: Area·Route 규칙을 따르고 관리 API에 출처 필터와 `IsAllowAuthorization`을 적용했습니다.
 - 새 옵션이 `module.json`, 엔티티, `ModuleConfiguration`, 설정 화면, 템플릿에 모두 반영됐습니다.
 - 검증: `dotnet build <csproj>` → 필요한 모듈만으로 `ack --modules=…` 기동 → `/checkip` → 대상 API·거래 → 설정 변경이 실시간으로 반영되는지 재시작이 필요한지 확인.
