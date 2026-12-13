@@ -174,8 +174,9 @@ transact의 실행 모듈 선택과 입출력 규칙을 일반 REST 개념과 �
 | `F` | `function` | C#, Node.js, Python 함수 실행 |
 | `C` | `command` | CLI 프로세스와 Web URL 실행 |
 | `P` | `prompter` | LLM 프롬프트 계약 실행 |
+| `A` | `apibridge` | 파일 기반 앱 API 서버 호출 중개 |
 
-> 외부 시스템 연동도 기능 성격에 따라 `function`, `command`, `prompter` 중 적절한 모듈로 분리합니다.
+> 외부 시스템 연동도 기능 성격에 따라 `function`, `command`, `prompter`, `apibridge` 중 적절한 모듈로 분리합니다.
 
 ---
 

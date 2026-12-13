@@ -39,7 +39,7 @@ description: HandStack transact 거래 계약(.txn, 문서 예제는 .json)과 d
 - **원자성**: 여러 statement를 한 번에 저장하는 서비스는 `TransactionScope: true`로 둔다(같은 서비스의 seq들이 한 트랜잭션). 순차 서비스(`S`)나 외부 호출이 섞이면 전체 롤백이 자동 보장되지 않는다. 소스상 롤백은 예외일 때만이라, SQL이 오류를 `Exception` 결과로 돌려주면 같은 요청의 다른 seq 변경은 커밋된다([동시성과 원자성](references/dbc-sql.md#8-동시성과-원자성-소스-기준)). 규칙이 복잡하거나 동시 저장이 있으면 `handstack-rules-and-verification`.
 - **결과 집합 순서가 계약**이다. `SELECT` 순서 = 화면 `outputs` 순서. `Exception`처럼 보조 출력을 추가하면 뒤의 인덱스가 모두 바뀐다.
 - **생성/복사 파일 구분**: 서버 배포 폴더의 복사본이 아니라 소스 저장소의 원본을 수정한다. 빌드가 계약을 덮어쓰는 구조면 어떤 쪽이 원본인지 먼저 확인한다.
-- 다른 실행 계약(F/C/G/P)과 저장소는 각각 `handstack-function-contracts`, `handstack-external-contracts`, `handstack-prompt-contracts`를 사용한다. 여러 거래를 서버에서 순서대로 엮고 단계 결과를 검증하는 `CommandType W`(`WorkflowSteps`)는 `handstack-workflow-contracts`다.
+- 다른 실행 계약(F/C/G/P/A)과 저장소는 각각 `handstack-function-contracts`, `handstack-external-contracts`, `handstack-prompt-contracts`, `handstack-apibridge-server`를 사용한다. 여러 거래를 서버에서 순서대로 엮고 단계 결과를 검증하는 `CommandType W`(`WorkflowSteps`)는 `handstack-workflow-contracts`다.
 - 출력 가공(`Maskings`·`ValidateRules`·`FallbackTransaction`)과 인증 판정 세부는 문서 `reference/거래-계약-명세`의 "출력 가공"·"접근 제어". 권한 판정은 소스상 `Roles`·`Policys`·`TransactionTokens`가 OR로 결합되고 미지정 항목이 통과로 시작하므로, 역할 제한은 반드시 실제 거부 테스트로 확인한다.
 
 ## 문서 확인

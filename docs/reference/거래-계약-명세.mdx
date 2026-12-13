@@ -49,7 +49,7 @@ description: transact 거래 계약 파일의 구조, 서비스 항목, 입출�
 | 이름 | 타입 | 기본값 | 의미·제약 |
 |---|---|---|---|
 | `ServiceID` | 문자열 | | 화면 `transaction` 키, SQL `statement id`, command `id`와 같은 이름 |
-| `CommandType` | 문자열 | | `D` dbclient, `F` function, `C` command, `G` graphclient, `P` prompter, `S` 순차 거래, `W` [워크플로](/docs/reference/워크플로-계약), `R` 더미 응답. 서버 라우팅은 이 값이 정하며 서비스 ID 접두 글자와 무관합니다. `D`·`G`·`F`·`C`·`P`는 서버 `RoutingCommandUri`에 해당 유형이 등록돼야 합니다 |
+| `CommandType` | 문자열 | | `D` dbclient, `F` function, `C` command, `G` graphclient, `P` prompter, `A` [apibridge](/docs/reference/api/modules/apibridge)(파일 기반 앱 API 서버 중개), `S` 순차 거래, `W` [워크플로](/docs/reference/워크플로-계약), `R` 더미 응답. 서버 라우팅은 이 값이 정하며 서비스 ID 접두 글자와 무관합니다. `D`·`G`·`F`·`C`·`P`·`A`는 서버 `RoutingCommandUri`에 해당 유형이 등록돼야 합니다 |
 | `RoutingCommandUri` | 문자열 | 빈 문자열 | 이 서비스만 대상 URL을 덮어씁니다 |
 | `ReturnType` | 문자열 | | 대부분 `Json`. `CodeHelp`(코드도움 전용 결과), `Xml`, `Scalar`, `NonQuery`, `SchemeOnly`는 해당 용도에만 씁니다 |
 | `TransactionScope` | 불리언 | `false` | `true`이면 한 요청의 모든 statement를 한 DB 트랜잭션으로 묶습니다. 여러 `seq`를 저장·삭제하는 서비스는 `true`, 조회는 `false` |

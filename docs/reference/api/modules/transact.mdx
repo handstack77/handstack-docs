@@ -9,7 +9,7 @@ sidebar_position: 60
 ## 책임 범위
 
 - 거래 계약을 로드하고 `ApplicationID|ProjectID|TransactionID|ServiceID` 기준으로 실행 대상을 찾습니다.
-- `RoutingCommandUri`를 사용해 `dbclient`, `graphclient`, `function`, `command`, `prompter`로 요청을 전달합니다.
+- `RoutingCommandUri`를 사용해 `dbclient`, `graphclient`, `function`, `command`, `prompter`, `apibridge`로 요청을 전달합니다.
 - 요청 검증, 공개 거래 허용 범위, 환경 구분, 코드 데이터 캐시를 적용합니다.
 - 거래 로그와 집계 데이터를 저장하고 필요 시 `logger` 모듈로 전송합니다.
 - workflow 계약의 단계 간 입력/출력 매핑과 assertion을 처리하고 단계 실패 시 실행을 중단합니다.
@@ -88,6 +88,7 @@ ApplicationID|ProjectID|TransactionID|ServiceID
 | `F` | `function` | `/function/api/execution` |
 | `C` | `command` | `/command/api/execution` |
 | `P` | `prompter` | `/prompter/api/query` |
+| `A` | `apibridge` | `/apibridge/api/execution` |
 
 `RoutingCommandUri`의 key는 다음 형식입니다.
 

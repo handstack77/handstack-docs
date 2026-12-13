@@ -1,0 +1,4 @@
+interface:
+  display_name: "HandStack apibridge 서버"
+  short_description: "Build .NET file-based API servers managed and relayed by the HandStack apibridge module"
+  default_prompt: "$handstack-apibridge-server 스킬로 요청한 파일 기반 앱 API 서버를 apibridge 규약에 맞춰 만들고 서버 정의·.abr·.txn 연결까지 검증해 줘."

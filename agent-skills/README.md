@@ -1,6 +1,6 @@
 # HandStack 개발자 스킬
 
-HandStack(syn.js 화면 + transact/dbclient 계약 기반 업무 앱) 프로젝트를 개발하는 사람을 위한 **Claude Code · Codex CLI 공용 스킬 14개**와 점검 도구(`hs_inspect.py`, `design_lint.py`)다. 특정 프로젝트에 종속되지 않으며, 각 스킬은 작업 대상 저장소의 `AGENTS.md`/`CLAUDE.md`/`DESIGN.md`를 먼저 읽고 그 규약을 우선하도록 작성했다.
+HandStack(syn.js 화면 + transact/dbclient 계약 기반 업무 앱) 프로젝트를 개발하는 사람을 위한 **Claude Code · Codex CLI 공용 스킬 15개**와 점검 도구(`hs_inspect.py`, `design_lint.py`)다. 특정 프로젝트에 종속되지 않으며, 각 스킬은 작업 대상 저장소의 `AGENTS.md`/`CLAUDE.md`/`DESIGN.md`를 먼저 읽고 그 규약을 우선하도록 작성했다.
 
 | 스킬 | 언제 쓰나 |
 |---|---|
@@ -11,6 +11,7 @@ HandStack(syn.js 화면 + transact/dbclient 계약 기반 업무 앱) 프로젝�
 | [handstack-external-contracts](skills/handstack-external-contracts/SKILL.md) | command(`.bas`)·graphclient(`.cyp`)·repository(`.rpo`)와 파일 첨부 |
 | [handstack-prompt-contracts](skills/handstack-prompt-contracts/SKILL.md) | prompter(`.pmt`) 프롬프트, Jev·Ollama 판단 계약, LLM 설정 경계 |
 | [handstack-workflow-contracts](skills/handstack-workflow-contracts/SKILL.md) | `CommandType W` 서버 워크플로 — 단계 매핑, 검증(Assertions 15종), 일회성 워크플로 |
+| [handstack-apibridge-server](skills/handstack-apibridge-server/SKILL.md) | apibridge가 관제·중개하는 .NET 파일 기반 앱 API 서버, 서버 정의·`.abr`·`CommandType A` 연결 |
 | [handstack-rules-and-verification](skills/handstack-rules-and-verification/SKILL.md) | 업무 규칙 정리, 결정표, 동시성·재시도, 경계값 테스트 도출, 결함 기록 |
 | [handstack-module-development](skills/handstack-module-development/SKILL.md) | 모듈 구조·`module.json`·`menus.json`·C# 모듈 코드·빌드/배포 경로·새 모듈 템플릿 |
 | [handstack-cicd-pipeline](skills/handstack-cicd-pipeline/SKILL.md) | 빌드·검증·패키징·배포 파이프라인 단계, 배포 방식(폴더 반영/업데이트 패키지/Docker), 릴리즈 기록·롤백, `pipeline_lint.py` |

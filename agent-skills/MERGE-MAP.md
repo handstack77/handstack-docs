@@ -69,6 +69,7 @@
 | handstack-external-contracts | `SKILL.md` | 이동(완료) | `.bas`/`.cyp`/`.rpo` 형식은 각 모듈 문서로 옮기고 `SKILL.md`는 허용 범위 점검과 함정만 유지 |
 | handstack-prompt-contracts | `SKILL.md` | 병합 | `reference/api/modules/prompter`. 판단 계약(`decision`) 검증 절차는 유지 |
 | handstack-workflow-contracts | `SKILL.md`, `references/assertions.md` | 이동(완료) | `reference/워크플로-계약` 신설. `assertions.md`는 삭제하고 `SKILL.md`는 판단·순서·함정만 유지 |
+| handstack-apibridge-server | `SKILL.md`, `references/server-conventions.md`, `references/api-template.md` | 신설 | 서버 정의·`.abr`·API·설정은 `reference/api/modules/apibridge`가 대표. `server-conventions.md`는 서버가 지킬 엔드포인트·필드 규약, `api-template.md`는 모듈 `Templates/todo-api` 사본(모듈 템플릿이 원본) |
 | handstack-rules-and-verification | 전체 | 유지 | 대응 문서 없음(`reference/concept/domain-driven-low-code-governance`와 일부 주제만 인접). `concurrency.md`는 dbclient 동작 사실을 인용 |
 | handstack-module-development | `SKILL.md` | 유지 | 문서 목록에 새 대표 문서 추가 |
 | | `references/module-integration.md` | 이동(완료) | 폴더 구성·`module.json`·`menus.json`은 `reference/api/업무-모듈-개발`, `reference/api/module.json-환경설정`, `reference/api/menus.json-메뉴설정`으로 옮기고 셸 연동·csproj·반영 점검만 유지 |

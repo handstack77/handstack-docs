@@ -7,7 +7,7 @@ description: HandStack 프로젝트에서 새 업무 기능(조회·등록·수�
 
 HandStack 기능은 **화면(HTML/JS) – 거래(.txn) – SQL/함수(.dbc/.fnc) – 메뉴**가 이름으로 이어진 한 덩어리다. 파일 하나만 고치면 다른 층이 조용히 깨진다. 그래서 구현 전에 **연결표(Contract Table)** 를 먼저 쓰고, 그 표를 기준으로 각 층을 같은 변경 단위로 수정한 뒤, 같은 표로 검증한다.
 
-관련 스킬: 규칙·동시성·테스트 도출 `handstack-rules-and-verification` · 화면 `handstack-screen-development` · 거래/SQL `handstack-transaction-contracts` · 서버 오케스트레이션 `handstack-workflow-contracts` · 함수 `handstack-function-contracts` · 외부 연동 `handstack-external-contracts` · 프롬프트 `handstack-prompt-contracts` · 메뉴/모듈/C# 모듈 `handstack-module-development` · 서버 실행 `handstack-host-operations` · 빌드·배포 파이프라인 `handstack-cicd-pipeline` · 추적 `handstack-source-trace` · 장애 `handstack-troubleshooting`.
+관련 스킬: 규칙·동시성·테스트 도출 `handstack-rules-and-verification` · 화면 `handstack-screen-development` · 거래/SQL `handstack-transaction-contracts` · 서버 오케스트레이션 `handstack-workflow-contracts` · 함수 `handstack-function-contracts` · 외부 연동 `handstack-external-contracts` · 프롬프트 `handstack-prompt-contracts` · 파일 기반 앱 API 서버 `handstack-apibridge-server` · 메뉴/모듈/C# 모듈 `handstack-module-development` · 서버 실행 `handstack-host-operations` · 빌드·배포 파이프라인 `handstack-cicd-pipeline` · 추적 `handstack-source-trace` · 장애 `handstack-troubleshooting`.
 
 ## 1단계 — 이해와 규약 수집 (코드 작성 전)
 

@@ -19,7 +19,7 @@ description: ack 외의 HandStack 호스트인 rdy, agent, deploy, forbes의 기
 
 `rdy`와 `forbes`의 기본 포트가 같으므로 한 호스트에 함께 띄우면 충돌합니다. `rdy`의 `ServerPort`(`appsettings.json`)나 `forbes`의 Kestrel 주소를 바꾸세요. `rdy`의 `--port` 기본값과 코드 폴백도 8420이며, `--port`를 주면 설정의 `ServerPort`보다 우선합니다.
 
-`rdy`는 `ack`의 [실행 옵션](/docs/reference/api/ack-프로그램#실행-옵션)과 설정 구조를 공유합니다. 정적 결합되는 모듈은 `command`, `dbclient`, `function`, `graphclient`, `logger`, `prompter`, `repository`, `transact`, `wwwroot` 9개이고, `rdy`는 이 모듈과 `IsBundledWithHost`인 모듈(호스트 폴더의 `<ModuleID>.dll`)만 로드합니다. 모듈 폴더의 DLL을 동적으로 로드하는 경로는 없어서, 그 밖의 모듈을 `LoadModules`에 넣으면 `로드하지 못한 모듈` 오류와 종료 코드 `-1`로 시작이 중단됩니다. 새 모듈을 `rdy`에 넣으려면 프로젝트 참조와 정적 사전(`Extensions/ServiceCollectionExtensions.cs`)을 모두 고치고, 동적 로드가 필요하면 `ack`를 쓰세요. `rdy/modules/*/module.json`은 모듈 소스의 사본이며 포트(8420)와 `ModuleBasePath`(`./modules/…`)만 `rdy`에 맞게 다릅니다. 모듈 소스의 `module.json`을 바꾸면 이 사본도 함께 고쳐야 합니다.
+`rdy`는 `ack`의 [실행 옵션](/docs/reference/api/ack-프로그램#실행-옵션)과 설정 구조를 공유합니다. 정적 결합되는 모듈은 `apibridge`, `command`, `dbclient`, `function`, `graphclient`, `logger`, `prompter`, `repository`, `transact`, `wwwroot` 10개이고, `rdy`는 이 모듈과 `IsBundledWithHost`인 모듈(호스트 폴더의 `<ModuleID>.dll`)만 로드합니다. 모듈 폴더의 DLL을 동적으로 로드하는 경로는 없어서, 그 밖의 모듈을 `LoadModules`에 넣으면 `로드하지 못한 모듈` 오류와 종료 코드 `-1`로 시작이 중단됩니다. 새 모듈을 `rdy`에 넣으려면 프로젝트 참조와 정적 사전(`Extensions/ServiceCollectionExtensions.cs`)을 모두 고치고, 동적 로드가 필요하면 `ack`를 쓰세요. `rdy/modules/*/module.json`은 모듈 소스의 사본이며 포트(8420)와 `ModuleBasePath`(`./modules/…`), apibridge의 `ServerBasePath`(`./apiservers`)만 `rdy`에 맞게 다릅니다. 모듈 소스의 `module.json`을 바꾸면 이 사본도 함께 고쳐야 합니다.
 
 ## agent
 

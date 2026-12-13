@@ -309,11 +309,11 @@ HandStack은 모놀리식의 단순함과 마이크로서비스의 장점을 결
 
 
 - 단일 호스트
-  - ack + (wwwroot/transact/dbclient/graphclient/function/command/prompter/repository/logger/forwarder)
+  - ack + (wwwroot/transact/dbclient/graphclient/function/command/prompter/repository/logger/forwarder/apibridge)
 
 - 2 개 호스트
   - ack + (wwwroot/transact)
-  - ack + (dbclient/graphclient/function/command/prompter/repository/logger/forwarder)
+  - ack + (dbclient/graphclient/function/command/prompter/repository/logger/forwarder/apibridge)
 
 ---
 
@@ -326,7 +326,7 @@ HandStack은 모놀리식의 단순함과 마이크로서비스의 장점을 결
 - 3 개 호스트
   - ack + (wwwroot/transact)
   - ack + (dbclient/graphclient/function/command/prompter)
-  - ack + (repository/logger/forwarder)
+  - ack + (repository/logger/forwarder/apibridge)
 
 > 한 머신에서도 포트를 나눠 여러 호스트를 실행할 수 있습니다. 프로세스 분리만으로 데이터·배포·장애 경계가 자동 분리되지는 않습니다.
 
@@ -424,6 +424,7 @@ HandStack은 이러한 애플리케이션을 개발하기 위한 부분을 논�
 |prompter|LLM 프롬프트 계약 실행 및 도구 호출 관리|
 |repository|단일, 다중, 이미지, 첨부파일 등등 파일 업로드/다운로드 관리|
 |transact|거래 요청 검증 및 접근 제어 관리와 요청 정보를 dbclient, function 등등 module로 라우팅 기능 관리|
+|apibridge|.NET 파일 기반 앱 API 서버의 시작·중지·상태 감시와 요청·응답 중개|
 |wwwroot|웹 공통 static assets 및 화면 단위 소스 호스팅 관리|
 
 ---

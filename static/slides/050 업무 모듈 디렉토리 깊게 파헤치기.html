@@ -216,6 +216,7 @@
 </foreignObject></svg><svg data-marpit-svg="" viewBox="0 0 1280 720"><foreignObject width="1280" height="720"><section id="16" data-footer="QCN" data-paginate="true" data-background-color="#fff" data-class="reference-page" data-theme="gaia" lang="en-US" class="reference-page" data-marpit-pagination="16" style="--footer:QCN;--paginate:true;--background-color:#fff;--class:reference-page;--theme:gaia;background-color:#fff;background-image:none;" data-marpit-pagination-total="58">
 <h2 id="%EA%B3%84%EC%95%BD%EC%9D%98-%EC%A0%95%EC%9D%98-contracts-%EB%94%94%EB%A0%89%ED%86%A0%EB%A6%AC-22">계약의 정의: <code>Contracts</code> 디렉토리 (2/2)</h2>
 <pre is="marp-pre" data-auto-scaling="downscale-only"><code class="language-txt">[모듈 ID]/contracts
+├─apibridge
 ├─command
 ├─dbclient
 ├─function
@@ -358,7 +359,8 @@
       <span class="hljs-string">&quot;prompter&quot;</span><span class="hljs-punctuation">,</span>
       <span class="hljs-string">&quot;repository&quot;</span><span class="hljs-punctuation">,</span>
       <span class="hljs-string">&quot;logger&quot;</span><span class="hljs-punctuation">,</span>
-      <span class="hljs-string">&quot;forwarder&quot;</span>
+      <span class="hljs-string">&quot;forwarder&quot;</span><span class="hljs-punctuation">,</span>
+      <span class="hljs-string">&quot;apibridge&quot;</span>
 </code></pre>
 <footer>QCN</footer>
 </section>
@@ -712,6 +714,7 @@
             <span class="hljs-attr">&quot;HDS|*|F|D&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;http://localhost:8421/function/api/execution&quot;</span><span class="hljs-punctuation">,</span>
             <span class="hljs-attr">&quot;HDS|*|C|D&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;http://localhost:8421/command/api/execution&quot;</span><span class="hljs-punctuation">,</span>
             <span class="hljs-attr">&quot;HDS|*|P|D&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;http://localhost:8421/prompter/api/query&quot;</span><span class="hljs-punctuation">,</span>
+            <span class="hljs-attr">&quot;HDS|*|A|D&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;http://localhost:8421/apibridge/api/execution&quot;</span><span class="hljs-punctuation">,</span>
             <span class="hljs-attr">&quot;HDS|*|D|P&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;http://localhost:8421/dbclient/api/query&quot;</span><span class="hljs-punctuation">,</span>
 </code></pre>
 <footer>QCN</footer>
@@ -722,11 +725,13 @@
             <span class="hljs-attr">&quot;HDS|*|F|P&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;http://localhost:8421/function/api/execution&quot;</span><span class="hljs-punctuation">,</span>
             <span class="hljs-attr">&quot;HDS|*|C|P&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;http://localhost:8421/command/api/execution&quot;</span><span class="hljs-punctuation">,</span>
             <span class="hljs-attr">&quot;HDS|*|P|P&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;http://localhost:8421/prompter/api/query&quot;</span><span class="hljs-punctuation">,</span>
+            <span class="hljs-attr">&quot;HDS|*|A|P&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;http://localhost:8421/apibridge/api/execution&quot;</span><span class="hljs-punctuation">,</span>
             <span class="hljs-attr">&quot;HDS|*|D|T&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;http://localhost:8421/dbclient/api/query&quot;</span><span class="hljs-punctuation">,</span>
             <span class="hljs-attr">&quot;HDS|*|G|T&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;http://localhost:8421/graphclient/api/query&quot;</span><span class="hljs-punctuation">,</span>
             <span class="hljs-attr">&quot;HDS|*|F|T&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;http://localhost:8421/function/api/execution&quot;</span><span class="hljs-punctuation">,</span>
             <span class="hljs-attr">&quot;HDS|*|C|T&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;http://localhost:8421/command/api/execution&quot;</span><span class="hljs-punctuation">,</span>
-            <span class="hljs-attr">&quot;HDS|*|P|T&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;http://localhost:8421/prompter/api/query&quot;</span>
+            <span class="hljs-attr">&quot;HDS|*|P|T&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;http://localhost:8421/prompter/api/query&quot;</span><span class="hljs-punctuation">,</span>
+            <span class="hljs-attr">&quot;HDS|*|A|T&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;http://localhost:8421/apibridge/api/execution&quot;</span>
         <span class="hljs-punctuation">}</span><span class="hljs-punctuation">,</span>
         <span class="hljs-attr">&quot;EventAction&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">[</span><span class="hljs-punctuation">]</span><span class="hljs-punctuation">,</span>
         <span class="hljs-attr">&quot;SubscribeAction&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">[</span>
@@ -844,7 +849,11 @@
 </tr>
 <tr>
 <td><code>forwarder</code></td>
-<td>Playwright 기반 세션 유지형 포워드 프록시</td>
+<td><code>requestKey</code> 화이트리스트 기반 HTTP 포워드 프록시</td>
+</tr>
+<tr>
+<td><code>apibridge</code></td>
+<td>파일 기반 앱 API 서버 관제(시작·중지·상태)와 요청·응답 중개</td>
 </tr>
 </tbody>
 </table>
