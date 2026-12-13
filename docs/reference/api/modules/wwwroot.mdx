@@ -49,6 +49,8 @@ sidebar_position: 70
 | `FileSyncTokens` | `/wwwroot/api/sync/*` 호출을 허용할 Basic token 목록입니다. |
 | `BusinessServerUrl` | 화면 보조 API가 거래를 실행할 transact URL입니다. |
 | `ModuleLogFilePath` | wwwroot 모듈 로그 파일 경로입니다. |
+| `AuthorizationKey` / `AllowClientIP` | `GET /wwwroot/api/index/get-secret`의 호출자 제한입니다. 같은 PC의 직접 요청, 키 헤더 일치, 등록 IP 중 하나만 허용합니다. 키가 비면 `HostAccessID`에서 유도합니다. |
+| `SecretServerUrls` | `get-secret`의 `baseUrl`로 쓸 수 있는 주소 목록입니다. 자기 서버(`http://localhost:{포트}`)는 항상 허용합니다. |
 | `DevAutoSignIn` | `GET /wwwroot/api/dev-account/sign-in`이 발급할 고정 테스트 계정입니다. `UserNo`/`UserID`/`UserName`/`Email`/`Roles`와, `HandStack.Web.Entity.UserAccount`의 선택 프로필 필드를 그대로 따르는 `Celluar`/`PositionName`/`DepartmentName`/`CompanyName`/`BirthDate`/`Gender`/`Address`/`ExtendOption`을 설정합니다(빈 문자열은 미설정으로 취급). POST 요청은 이 설정 대신 같은 형식의 JSON 본문을 사용합니다. 호스트의 `AppSettings:IsEnabledDevAutoSignIn`이 `true`이고 `RunningEnvironment`가 `D`일 때만 사용됩니다. |
 
 POST 요청은 다음처럼 `Content-Type: application/json`과 사용자 정보를 보냅니다. `UserID`는 필수이며, 기존 로그인 쿠키가 있으면 요청 정보와 관계없이 기존 동작처럼 `returnUrl`로 이동합니다.
@@ -189,6 +191,7 @@ GET/HEAD 중 `/api/` 세그먼트가 있거나 `/api`로 끝나는 경로, 선�
 ## 운영 주의사항
 
 - `FileSyncTokens`가 비어 있으면 동기화 요청은 거부됩니다.
+- `get-secret`은 비밀값을 평문으로 돌려줄 수 있습니다. 호출자 조건이나 `baseUrl` 허용 목록에 맞지 않으면 `400`이며, 요청의 `Host` 헤더는 쓰지 않고 리디렉션은 따라가지 않습니다. 값을 받으려면 대상 서버의 `Security:ExposeSecretValues`가 `true`여야 합니다.
 - `SharedFileConfigPath`가 비어 있으면 기능을 사용하지 않습니다. 파일 누락 또는 JSON 오류는 경고 로그를 남기고 빈 목록으로 처리합니다.
 - manifest는 대상 파일의 존재 여부와 관계없이 적재된 요청 경로를 반환합니다. 대상 파일이 없으면 실제 요청은 다음 미들웨어로 넘어갑니다.
 - 카탈로그 항목 변경은 자동으로 다시 읽지 않으므로 ack 재시작이 필요합니다. 이미 등록된 대상 파일의 내용 변경은 다음 요청부터 반영됩니다.

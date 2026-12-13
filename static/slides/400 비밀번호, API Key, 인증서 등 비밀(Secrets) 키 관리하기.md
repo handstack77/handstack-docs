@@ -367,6 +367,9 @@ curl --location "http://localhost:8421/secrets/[name]" \
 
 ASP.NET Core 애플리케이션에서 HttpClient를 사용하여 ack 서버로부터 비밀 키를 가져오는 예제입니다.
 
+- 호출자는 같은 PC, `AuthorizationKey` 헤더, `AllowClientIP` 중 하나를 만족해야 합니다.
+- `baseUrl`은 자기 서버와 `SecretServerUrls`에 등록한 주소만 허용합니다.
+
 ---
 
 ## 애플리케이션 적용 예제 (C#) (2/4)
@@ -378,15 +381,18 @@ ASP.NET Core 애플리케이션에서 HttpClient를 사용하여 ack 서버로�
 ```csharp
 // http://localhost:8421/wwwroot/api/index/get-secret?keyName=MySecret
 [HttpGet("[action]")]
-public async Task<string> GetSecret(string? baseUrl, string keyName)
+public async Task<ActionResult<string>> GetSecret(string? baseUrl, string keyName)
 {
-    if (string.IsNullOrEmpty(baseUrl) == true)
+    if (ModuleAuthorization.IsAllowed(HttpContext, ModuleConfiguration.AuthorizationKey,
+            ModuleConfiguration.AllowClientIP) == false
+        || SecretServerPolicy.TryCreateRequestUri(baseUrl, keyName, GlobalConfiguration.ServerPort,
+            ModuleConfiguration.SecretServerUrls, out var requestUri) == false)
     {
-        baseUrl = Request.GetBaseUrl();
+        return BadRequest();
     }
 
-    var requestUri = $"{baseUrl}/secrets/{keyName}";
-    using var httpClient = new HttpClient() { Timeout = TimeSpan.FromSeconds(3) };
+    using var handler = new HttpClientHandler { AllowAutoRedirect = false };
+    using var httpClient = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(3) };
     using var request = new HttpRequestMessage(HttpMethod.Get, requestUri);
 
     // KVS 서버에 전달할 클라이언트 식별 헤더 추가
