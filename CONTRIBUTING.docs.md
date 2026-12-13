@@ -135,7 +135,7 @@ description: 이 실습으로 만들 결과 한 문장
 - 파일명·`id`·`slug`를 바꿀 때 기존 문서 URL과 절 주소를 유지하거나 이동 안내를 제공합니다.
 - 주제 카테고리는 `index.mdx`에 바로 연결합니다. 소개 페이지 앞에 내용이 같은 자동 목록을 추가하지 않습니다.
 - 기존 예제·스크린샷·코드·슬라이드가 연결하는 주소도 확인합니다.
-- `npm run typecheck`, `npm run build`를 실행합니다. 스킬이 인용하는 문서나 `agent-skills/`를 바꿨으면 `npm run check:agent`도 실행합니다.
+- `npm run typecheck`, `npm run build`를 실행합니다. `agent-skills/`를 바꿨으면 [검증 명령](agent-skills/README.md#검증)도 실행합니다.
 - 브라우저에서 데스크톱·모바일 메뉴와 처음 실행→첫 조회→참조 경로를 확인합니다.
 - 전체 설치나 DB 거래를 실행하지 않았다면 “실행 검증 완료”라고 쓰지 않습니다.
 
@@ -163,7 +163,7 @@ description: 이 실습으로 만들 결과 한 문장
 
 **검증**
 
-`npm run check:agent`가 번들 형식·링크·비밀 값 패턴·금지어, 문서 경로 인용, 단위 테스트를 차례로 실행합니다. 점검 도구(`hs_inspect.py`, `design_lint.py`, `pipeline_lint.py`)를 바꾸면 `agent-skills/tests`의 테스트를 함께 고칩니다. 배포용 zip은 `npm run package:agent`(검증을 통과한 뒤 `static/agent-skills/`에 생성)로 만들며 저장소에 커밋하지 않습니다. `publish.sh`와 `publish.bat`이 `npm run build` 앞에서 이 명령을 실행하고, 실패(검증 실패, Python 3.10 이상 없음)해도 경고만 남기고 사이트 배포를 계속합니다. 이때 이전 zip은 지워지므로 `/agent-skills/handstack-developer-skills.zip`이 404가 됩니다. 빌드 서버에는 Python 3.10 이상(`python3`, Windows는 `python`)이 필요합니다. `.github/workflows/check.yml`이 푸시와 풀 리퀘스트마다 `npm run typecheck`와 `npm run check:agent`를 실행합니다.
+번들 형식·링크·비밀 값 패턴·금지어 검사와 단위 테스트는 [검증 명령](agent-skills/README.md#검증)으로 직접 실행합니다. 점검 도구(`hs_inspect.py`, `design_lint.py`, `pipeline_lint.py`)를 바꾸면 `agent-skills/tests`의 테스트를 함께 고칩니다. 배포용 zip은 `npm run package:agent`(`static/agent-skills/`에 생성)로 만들며 저장소에 커밋하지 않습니다. `publish.sh`와 `publish.bat`이 `npm run build` 앞에서 이 명령을 실행하고, 실패(Python 3.10 이상 없음 등)해도 경고만 남기고 사이트 배포를 계속합니다. 이때 이전 zip은 지워지므로 `/agent-skills/handstack-developer-skills.zip`이 404가 됩니다. 빌드 서버에는 Python 3.10 이상(`python3`, Windows는 `python`)이 필요합니다.
 
 ## IDE 사용 문서 갱신
 

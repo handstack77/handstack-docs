@@ -727,18 +727,21 @@ Install-Skills.ps1은 -WhatIf로만 실행하고 파일은 바꾸지 마.
 
 ## 스킬 원본을 고쳤다면: 번들 검증
 
-**`handstack-docs` 저장소 루트의 터미널**에서 실행합니다.
+**`handstack-docs` 저장소의 `agent-skills` 폴더**에서 실행합니다.
 
 ```bash
-# 번들 검증 → 문서 경로 인용 확인 → 단위 테스트를 순서대로 실행합니다.
-npm run check:agent
+# 단위 테스트
+python -B -X utf8 -m unittest discover -s tests
+
+# 번들 검증
+python -X utf8 scripts/validate_bundle.py
 ```
 
 - 스킬의 frontmatter, 링크, 스크립트 경로를 확인합니다.
-- 스킬이 인용한 `docs/` 문서 ID가 실제로 있는지 확인합니다.
+- 스킬이 인용한 `docs/` 문서 ID는 자동으로 검사하지 않으므로 직접 확인합니다.
 - **모델이 스킬을 실제로 선택하는 품질**은 검증하지 않습니다.
 
-<!-- 출처: agent-skills/README.md (검증 절) ; agent-skills/scripts/check.mjs ; AGENTS.md. 발표자: 스킬을 사용하는 학습자가 아니라 handstack-docs 저장소를 수정하는 사람을 위한 슬라이드다. 배포용 zip 생성(npm run package:agent)은 필요할 때만 한다. -->
+<!-- 출처: agent-skills/README.md (검증 절) ; agent-skills/scripts/validate_bundle.py. 발표자: 스킬을 사용하는 학습자가 아니라 handstack-docs 저장소를 수정하는 사람을 위한 슬라이드다. 배포용 zip 생성(npm run package:agent)은 필요할 때만 한다. -->
 
 ---
 

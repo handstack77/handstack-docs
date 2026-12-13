@@ -47,7 +47,7 @@
 
 ## 스킬별 판정
 
-대표 문서는 `docs/` 기준 문서 id입니다(`npm run check:agent`가 존재를 확인합니다).
+대표 문서는 `docs/` 기준 문서 id입니다.
 
 | 스킬 | 파일 | 판정 | 대표 문서·비고 |
 |---|---|---|---|
@@ -102,4 +102,4 @@
 3. (완료) 구버전 "AI 활용 자료"의 HandStack 고유 파일 정정: `examples/HANDSTACK.md`(실제 샘플 `BOD010` 기준으로 재작성), `commands/handstack-scaffold`, `agents/handstack-developer`, `skills/handstack-patterns`, `rules/handstack-rules`, `hooks/handstack-dev-hooks`, `mcp-configs/handstack-integration`, `plugins/handstack-plugins`.
 4. (완료) 가이드를 `docs/guides/ai/`로 이동, 스킬 목록·점검 도구 문서 추가, 운영자 가이드의 복제 표를 대표 문서 링크로 교체.
 5. (남음) 화면·바인딩·SQL 요약 참조(줄 단위 대조), `plugins/handstack-plugins`처럼 구현체가 없는 구상 문서의 정리 여부, IDE "보존할 것" 절(IDE 소스 필요).
-6. 항목마다 `npm run check:agent`와 `npm run build`로 검증합니다.
+6. 항목마다 `npm run build`로 검증합니다.

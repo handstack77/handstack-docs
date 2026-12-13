@@ -46,9 +46,6 @@ npm run build
 # 빌드 결과 로컬 확인
 npm run serve
 
-# 스킬 또는 스킬이 인용하는 문서 변경 시
-npm run check:agent
-
 # 배포용 스킬 zip 생성이 필요한 경우에만 실행
 npm run package:agent
 

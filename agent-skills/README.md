@@ -65,15 +65,13 @@ HandStack(syn.js 화면 + transact/dbclient 계약 기반 업무 앱) 프로젝�
 
 ## 검증
 
-저장소 루트에서 `npm run check:agent` 하나로 번들 검증, 문서 경로 인용 확인, 단위 테스트를 순서대로 실행한다. 이 폴더에서 개별로 실행할 수도 있다.
+이 폴더에서 단위 테스트, 번들 검증, 설치 스크립트 테스트를 실행한다.
 
 ```powershell
 python -B -X utf8 -m unittest discover -s tests -v
 python -X utf8 .\scripts\validate_bundle.py
-python -X utf8 .\scripts\check_doc_refs.py
 .\tests\Test-InstallSkills.ps1 -TestRoot C:\tmp\새-검증-폴더
 ```
 
 - `validate_bundle.py`: frontmatter 규칙(name, description ≤1024자·꺾쇠 금지), SKILL.md ≤500줄, 상대 링크·형제 스킬 스크립트 경로, Codex 메타데이터, 파이썬 구문·캐시, 비밀 값 패턴. `config/banned-terms.txt`(기본값, `--banned-terms-file`로 변경)의 `[all]` 표현은 번들과 `docs/` 전체에, `[skills]` 표현은 번들에만 없어야 한다. 이 목록은 번들(zip)에 포함하지 않는다. `--installed-root`로 설치본 일치를 비교한다.
-- `check_doc_refs.py`: 스킬·가이드가 백틱으로 인용한 `docs/` 문서 id(`reference/거래-호출` 형식)가 실제로 있는지 확인한다. 문서 파일명·폴더를 바꾸면 이 검사가 영향받는 스킬을 알려 준다.
 - 한계: 모델이 스킬을 실제로 선택·수행하는 품질, 업무 DB·외부 API·LLM·데스크톱 앱의 실행 검증은 포함하지 않는다. 스킬 작성 시 서버·로더 소스와 정적으로 대조했으나 사용 중인 배포본의 버전이 다르면 해당 소스를 우선한다.
