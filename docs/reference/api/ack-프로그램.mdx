@@ -366,7 +366,9 @@ curl "http://localhost:8421/diagnostics?hostAccessID=<SHA-256 소문자 16진 �
 
 `AppSettings:UseContractSync`를 `true`로 설정하면 `ack`와 `rdy`의 `POST /contractsync`에서 `handsonapp`이 전송한 계약 및 화면 파일을 동기화할 수 있습니다. 요청은 `hostAccessID` 헤더와 `moduleID`, `contractType`, `destFilePath`, `changeType`, `file` 폼 필드를 사용합니다. 삭제 요청은 `file`을 생략합니다.
 
-허용되는 `contractType`은 `dbclient`, `graphclient`, `function`, `transact`, `command`, `prompter`, `repository`, `wwwroot`입니다. 계약 파일은 `%HANDSTACK_HOME%/modules/<moduleID>/Contracts/<contractType>`와 `%HANDSTACK_HOME%/contracts/<contractType>`에 반영되며, `wwwroot`는 `%HANDSTACK_HOME%/modules/<moduleID>/wwwroot/<moduleID>`에 반영됩니다.
+허용되는 `contractType`은 `dbclient`, `graphclient`, `function`, `transact`, `command`, `prompter`, `repository`, `wwwroot`입니다. 계약 파일은 `%HANDSTACK_HOME%/modules/<moduleID>/Contracts/<contractType>`와 `%HANDSTACK_HOME%/contracts/<contractType>`에 반영되며, `wwwroot`는 `%HANDSTACK_HOME%/modules/<moduleID>/wwwroot/<moduleID>`에 반영됩니다. `rdy`는 `%HANDSTACK_HOME%/modules` 대신 `AppSettings:LoadModuleBasePath`(기본값 실행 파일 폴더의 `modules`) 아래에 반영합니다.
+
+`moduleID`는 영문·숫자·`_`·`-`(마디 사이 `.` 허용)로 된 이름이어야 하고 해당 모듈 폴더가 이미 있어야 합니다. 경로 구분자·`..`·절대 경로가 있거나 없는 모듈이면 `400`을 반환합니다. 동기화로는 새 모듈 폴더를 만들 수 없습니다.
 
 ## 개발용 테스트 계정 자동 로그인
 
