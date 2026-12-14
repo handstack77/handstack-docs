@@ -84,11 +84,13 @@ Invoke-RestMethod -Method Post -Uri http://localhost:8520/api/update-packages `
 | `ContractViewPath` | 계약 뷰 정적 파일 경로(선택). 비우면 `ContractsBasePath/wwwroot/HDS`가 있을 때 `/view`로 제공 |
 | `AllowedOrigins` | 정적 파일 CORS 허용 오리진. 비우면 모든 오리진 차단 |
 | `CodeMergeMethod` | `Manual`(동기화 없음), `FileSync`(변경·삭제·이름 변경을 `FileSyncServer`로 전송), `GitHub`(시작할 때 동기화하고 변경을 GitHub에 반영) |
-| `Kestrel:Endpoints:Http:Url` | 바인딩 주소(기본 `http://localhost:8420`) |
+| `Kestrel:Endpoints:Http:Url` | 바인딩 주소(기본 `http://localhost:8420`). Docker 이미지는 `0.0.0.0:8420` |
+| `AllowedHosts` | 허용하는 `Host` 이름(기본 `localhost;127.0.0.1;[::1]`, Docker 이미지는 `*`). 다른 PC에 제공하려면 바인딩 주소와 함께 바꿉니다 |
+| `Dispatch:ManagementKey` | dispatch API 관리 키. 비어 있으면 dispatch API를 모두 거부합니다 |
 
 동기화 대상은 Contracts 하위의 `dbclient`(`*.xml`), `function`(`featureMain*`, `featureMeta.json`, `featureSQL.xml`), `transact`(`*.json`), `wwwroot`(모든 파일)입니다. 모듈별 전용 확장자(`.dbc`, `.txn`, `.fnc` 등)는 이 목록에 없으므로 감시 대상인지 확인하세요(확인 필요).
 
-`sync-secrets.json`(`UserName`, `UserEmail`, `FileSyncServer`, `FileSyncAccessToken`, `GitHubPersonalAccessToken`, `GitHubRepository*`)은 동기화 비밀이므로 토큰을 파일에 커밋하지 말고 환경 변수로 주입하세요. 조회·저장 API(`GET·PUT /api/configuration/sync-secrets`)는 루프백 요청만 허용하며 그 밖에는 `403`입니다. `POST /api/dispatch/repository`와 `POST /api/dispatch/workflow`는 GitHub `repository_dispatch`, `workflow_dispatch`를 트리거합니다.
+`sync-secrets.json`(`UserName`, `UserEmail`, `FileSyncServer`, `FileSyncAccessToken`, `GitHubPersonalAccessToken`, `GitHubRepository*`)은 동기화 비밀이므로 토큰을 파일에 커밋하지 말고 환경 변수로 주입하세요. 조회·저장 API(`GET·PUT /api/configuration/sync-secrets`)는 루프백 요청만 허용하며 그 밖에는 `403`입니다. `POST /api/dispatch/repository`와 `POST /api/dispatch/workflow`는 GitHub `repository_dispatch`, `workflow_dispatch`를 트리거합니다. 두 API는 같은 PC를 포함한 모든 호출에 `X-Forbes-Key` 헤더가 필요하며, 틀리거나 `Dispatch:ManagementKey`가 비어 있으면 `401`입니다. workflow의 `ref`는 생략하거나 `GitHubRepositoryBranch` 값만 허용하고 그 밖에는 `403`입니다.
 
 ## 서비스로 등록
 
