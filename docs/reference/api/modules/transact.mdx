@@ -50,6 +50,8 @@ sidebar_position: 60
 - `AllowClientIP`의 기본값은 빈 목록입니다. `*`를 명시하면 모든 IP를 허용하는 이전 동작이므로 운영에서는 호출 IP로 좁히세요. 같은 PC 요청은 목록과 관계없이 통과합니다.
 - `transact`의 관리 API는 `SecurityHardening.LockdownMetadataEndpoints`가 `true`이면 `AllowClientIP`의 `*` 와일드카드로는 통과하지 못하고, 같은 PC 요청이거나 키가 일치하거나 명시적으로 등록한 IP여야 합니다. `ManagedController`의 `reset-contract`, `string-encrypt`, `string-decrypt`도 같은 기준입니다.
 - `refresh`는 운영 캐시를 바꾸므로 승인된 환경과 요청 범위에서만 호출합니다. 인증을 우회하려고 `AllowClientIP`나 공개 거래 범위를 넓히지 마세요.
+- `refresh`의 `filePath`는 계약 루트 기준 상대 경로입니다. 앞의 `/`·`\`는 떼고, `:`이 있거나 `.`·공백으로 끝나는 마디(`..` 포함)가 있으면 읽지 않고 `false`를 반환합니다. `repository`의 `refresh`도 같습니다. `apibridge`는 전체 경로를 받으며 계약 루트나 서버 정의 폴더 안만 읽습니다.
+- `function`·`command`는 실행 요청의 `QueryID`로 계약 파일을 찾을 때 `ApplicationID`·`ProjectID`·`TransactionID`에 영문·숫자·`_`·`-`만 허용합니다. `function` XML 계약의 `header/transaction`은 생성 파일 이름이 되므로 같은 문자만 쓸 수 있습니다.
 
 ## 핵심 구현
 
