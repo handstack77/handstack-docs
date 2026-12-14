@@ -193,7 +193,7 @@ description: transact 거래 계약 파일의 구조, 서비스 항목, 입출�
 호출 허용 판정은 소스 기준으로 다음 순서입니다: 화면 ID(`AccessScreenID`, 자기 `TransactionID`, 공개 거래) → 인증(`Authorize`, 토큰) → `Roles`·`Policys` → 요청 출처 검사(`RequestOriginApiAccess`).
 
 - `Authorize`가 `true`일 때 `Roles`·`Policys`·`TransactionTokens` 세 검사는 **OR로 결합**되어, 세 가지가 모두 실패할 때만 거부됩니다. 이때 역할 검사와 정책 검사는 해당 목록이 **비어 있으면 통과 상태로 시작**합니다. 따라서 `Roles`만 지정하고 `Policys`를 비운 서비스는 역할이 맞지 않아도 거부되지 않는 것으로 읽힙니다(둘 다 지정해야 거부할 수 있습니다). 이는 소스를 읽은 결과이므로, 역할 제한에 의존하기 전에 권한 없는 계정으로 실제 거부되는지 반드시 테스트하세요. 계약만으로 해결되지 않는 권한은 SQL이나 함수 안에서 서버 변수(`@$` 사용자·역할)로 한 번 더 검증합니다.
-- 서버 `module.json`의 `SystemID`가 요청의 시스템 ID와 같고 신뢰 IP(`BypassAuthorizeIP`)에서 온 호출은 인증 검사를 건너뜁니다(내부 모듈 간 호출 경로).
+- 서버 `module.json`의 `SystemID`가 요청의 시스템 ID와 같고, 같은 서버에서 직접 온 요청이거나 `BypassAuthorizeIP`에 등록한 IP에서 접속한 호출은 인증 검사를 건너뜁니다(내부 모듈 간 호출 경로). `SecurityHardening.EnforceRealClientIP`가 `true`(기본값)이면 실제 접속 정보로 판정하며, 프록시 헤더(`X-Forwarded-For` 등)가 있는 요청은 로컬로 보지 않습니다. `false`면 클라이언트가 보낸 `Host` 헤더와 본문 `sourceIP`를 믿으므로 운영에서 쓰지 마세요. 같은 서버의 리버스 프록시는 프록시 헤더를 붙이도록 설정합니다.
 - 로그인 이전 화면(로그인, 비밀번호 찾기)의 서비스는 `Authorize: false`로 두고 `AccessScreenID`에 그 화면 ID를 넣습니다. 공개 거래 범위(`PublicTransactions`)와 함께 검토하고, 범위를 넓히는 방식으로 오류를 피하지 마세요. 개발 설정의 `PublicTransactions`가 `*`이면 화면 ID 검사가 사실상 열려 있으니 운영에 가져가지 않습니다.
 - 개발용 자동 로그인 계정으로 얻은 권한을 운영 계약 검증에 쓰지 마세요.
 
