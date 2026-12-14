@@ -88,7 +88,7 @@ JSON 배열이며(주석과 후행 쉼표 허용) 항목 하나가 **RepositoryI
 | `PhysicalPath` | 파일을 저장하는 기준 경로. 환경별 값이므로 운영 경로를 소스에 새로 쓰지 마세요 |
 | `IsAutoPath`, `PolicyPathID` | `IsAutoPath`가 `true`이면 기준 경로 아래에 날짜 폴더를 만듭니다. `PolicyPathID`가 `1`이면 연도(`yyyy`), `2`이면 연월(`yyyy-MM`), `3`이면 연월일(`yyyy-MM-dd`)이고, 앞에 `CustomPath1~3`이 붙습니다. 항목에 저장하는 `PolicyPath`도 같은 형식이며 삭제·이름 변경은 이 값으로 폴더를 찾습니다(이전 버전의 `yyyyMM`·`yyyyMMdd` 값도 읽습니다) |
 | `IsMultiUpload` | `false`인 단일 파일 저장소는 새 파일을 올리면 이전 파일을 지웁니다 |
-| `AccessMethod` | 접근 방식. 다운로드 URL 노출 범위를 최소화하세요 |
+| `AccessMethod` | 접근 방식(`public`, `protected`, `private`). 조건은 아래 접근 제어를 보세요 |
 | `UploadSizeLimit`, `UploadCount`, `UploadExtensions`, `UploadTypeID` | 업로드 제한과 종류. 서버가 강제하는 범위는 아래를 보세요 |
 | `Transaction*` | 파일 정보를 DB에 기록·조회하는 dbclient 거래 ID(`ApplicationID\|ProjectID\|TransactionID\|ServiceID`) |
 
@@ -104,6 +104,22 @@ JSON 배열이며(주석과 후행 쉼표 허용) 항목 하나가 **RepositoryI
 - 경로 안전성: `CustomPath1~3`의 `..`, 절대경로, 줄바꿈을 거부합니다. 업로드와 파일명 변경의 파일명에 경로 구분자(`/`, `\`), `:`, 운영체제 금지 문자, 끝의 점·공백, Windows 예약 이름(`CON`, `NUL`, `COM0~9`, `LPT0~9` 등)이 있으면 모든 OS에서 거부합니다. 로컬 파일 시스템 저장소는 최종 경로가 저장 폴더 밖이면 쓰거나 지우지 않습니다.
 - 업로드 **건수**(`UploadCount`): 다중 업로드에서 이미 등록된 건수와 새로 올리는 건수의 합이 한도를 넘으면 거부합니다. `upload-file`은 이미 한도만큼 있으면 거부합니다(메타데이터를 관리하는 저장소일 때만).
 - **확장자(`UploadExtensions`)는 서버가 검사하지 않습니다.** 값은 클라이언트 컨트롤에 전달되어 업로드 전에 걸러질 뿐이므로, 서버 측 확장자 차단이 필요하면 업로드 후 검증 로직을 따로 두세요.
+
+## 접근 제어
+
+`AccessMethod`는 `download-file`(POST), `http-download-file`, `virtual-download-file`, 가상 경로(`/repository/{ApplicationID}/{RepositoryID}/...`)에 같은 기준으로 적용합니다.
+
+| 값 | 허용 조건 |
+|---|---|
+| `public` | 제한 없음 |
+| `protected` | `Referer`의 호스트·포트가 요청을 받은 주소와 같거나, `Referer`의 스킴·호스트·포트가 `WithOrigins` 항목과 일치. 가상 경로는 같은 PC의 직접 요청(프록시 헤더 없음)도 허용 |
+| `private` | 로그인: 인증 티켓, `{CookiePrefixName}.BearerToken` 쿠키, 또는 `BearerToken` 이름의 쿠키·헤더·쿼리. 토큰은 같은 `HostAccessID`로 발급했고 `VerifyTokenID`가 맞고 만료 전이어야 함 |
+
+- 거부하면 다운로드 API는 400, 가상 경로는 본문 없는 404를 돌려줍니다.
+- `protected`는 인증이 아닙니다. `Referer`는 브라우저 밖에서 꾸밀 수 있으므로 다른 사이트의 링크를 막는 용도로만 쓰고, 기밀 파일은 `private`을 사용합니다.
+- `private`은 로그인 여부만 확인합니다. 파일 소유자나 업무 권한은 확인하지 않습니다.
+- `Referrer-Policy: no-referrer` 화면에서는 `protected` 파일을 받을 수 없습니다.
+- 리버스 프록시가 `Host`를 바꾸면 화면 주소를 `WithOrigins`에 등록합니다. 같은 PC의 프록시는 `X-Forwarded-For`를 넘겨야 외부 요청이 같은 PC 요청으로 처리되지 않습니다.
 
 ## 실행 흐름
 

@@ -77,7 +77,7 @@
 | `removeItem` | `removeItem(elID, itemID)` | 서버에서 삭제하고 목록에서 제거(`deleteOnRemove` 와 무관). `Promise<boolean>` |
 | `removeAll` | `removeAll(elID)` | 현재 `dependencyID` 의 모든 파일을 서버에서 삭제하고 목록을 비움. `Promise<boolean>` |
 | `download` | `download(elID, itemID)` | `download-file` 로 받아 브라우저 다운로드. `itemID` 대신 항목 객체도 가능. `Promise<boolean>` |
-| `getDownloadUrl` | `getDownloadUrl(elID, itemID, disposition)` | `http-download-file` 주소(`'attachment'`/`'inline'`). 보호된 저장소는 같은 사이트 Referer 가 필요 |
+| `getDownloadUrl` | `getDownloadUrl(elID, itemID, disposition)` | `http-download-file` 주소(`'attachment'`/`'inline'`). 보호된 저장소는 같은 주소 또는 `WithOrigins` 의 Referer 가 필요 |
 | `getDependencyID` | `getDependencyID(elID)` | 현재 `dependencyID` |
 | `setDependencyID` | `setDependencyID(elID, dependencyID)` | 이후 업로드/조회가 사용할 키만 바꿈(목록과 서버 항목은 그대로) |
 | `updateDependencyID` | `updateDependencyID(elID, targetDependencyID)` | 서버 항목의 `dependencyID` 를 현재 값에서 대상 값으로 바꿈(임시 키 → 업무 키). 성공하면 현재 키와 항목의 `DependencyID` 도 갱신. `Promise<boolean>` |
