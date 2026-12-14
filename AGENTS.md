@@ -148,13 +148,13 @@ HandStack은 .NET과 Node.js를 기반으로 동작합니다. 각 운영체제�
 - **macOS (Homebrew 사용)**:
   ```bash
   brew install --cask dotnet-sdk
-  brew install node@20
+  brew install node@24
   ```
 - **Linux (apt 사용)**:
   ```bash
   sudo apt-get update
   sudo apt-get install -y dotnet-sdk-8.0
-  curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash -
+  curl -fsSL https://deb.nodesource.com/setup_24.x | sudo -E bash -
   sudo apt-get install -y nodejs
   ```
 

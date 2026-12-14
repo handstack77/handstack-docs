@@ -12,10 +12,10 @@ FROM mcr.microsoft.com/dotnet/sdk:10.0
 # 서비스 포트 설정
 EXPOSE 8421
 
-# 변수 선언 (전달 예: docker build --tag handstack:1.0.0 --build-arg NODE_MAJOR=20 .)
-ARG NODE_MAJOR=20
+# 변수 선언 (전달 예: docker build --tag handstack:1.0.0 --build-arg NODE_MAJOR=24 .)
+ARG NODE_MAJOR=24
 
-# Install Node.js 20.x 및 필수 도구 설치 
+# Install Node.js 24.x 및 필수 도구 설치 
 RUN apt-get update && \
     apt-get install -y ca-certificates curl gnupg && \
     mkdir -p /etc/apt/keyrings && \
@@ -59,7 +59,7 @@ Linux Docker 컨테이너에서 실행 중인 프로세스에 연결하려면 �
 ack 프로그램을 docker로 빌드 및 확인하기 위해 다음과 같은 명령어를 실행합니다.
 
 ```bash
-# docker build --tag handstack:1.0.0 --build-arg NODE_MAJOR=20 .
+# docker build --tag handstack:1.0.0 --build-arg NODE_MAJOR=24 .
 # docker run -d --name ack-pg-1.0.0 -v "C:/home/handstack/contracts:/home/handstack/contracts" -v "C:/home/handstack/log:/home/handstack/log" -v "C:/home/handstack/modules:/home/handstack/modules" -v "C:/home/handstack/storage:/home/handstack/storage" -p 8421:8421 handstack:1.0.0
 # docker run -d --name ack-pg-1.0.0 --net host handstack:1.0.0
 # docker exec -it ack-pg-1.0.0 /bin/bash
