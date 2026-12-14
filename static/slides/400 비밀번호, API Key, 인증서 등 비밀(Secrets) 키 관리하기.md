@@ -173,7 +173,7 @@ KVS의 관리·수급 API를 구분하고, 비밀정보의 접근·교체·삭�
 
 
 
-이 예제의 비밀 데이터는 ack 서버의 `handstack-secrets.json`에 저장됩니다. 파일·백업 접근을 제한하고 TLS와 별도 인증·네트워크 통제를 적용합니다. 전문 비밀 저장소의 보호 기능과 동일하다고 가정하지 않습니다.
+이 예제의 비밀 데이터는 ack 서버의 `handstack-secrets.json`에 저장됩니다. 파일·백업 접근을 제한하고 TLS와 별도 인증·네트워크 통제를 적용합니다. 전문 비밀 저장소의 보호 기능과 동일하다고 가정하지 않습니다. `publish` 결과에는 이 파일이 없으므로 서버에 직접 만듭니다.
 
 ```json
 {
@@ -296,7 +296,7 @@ curl --location "http://localhost:8421/secrets" \
 
 
 
-관리자 조건을 확인한 뒤 등록합니다. 같은 이름은 덮어쓰므로 대상 환경·키 이름과 교체 후 의존 서비스의 동작을 먼저 확인합니다.
+관리자 조건과 `hostAccessID` 헤더(관리 키)를 확인한 뒤 등록합니다. 같은 이름은 덮어쓰므로 대상 환경·키 이름과 교체 후 의존 서비스의 동작을 먼저 확인합니다.
 
 - **요청 예제**
 
@@ -314,6 +314,7 @@ curl --location 'http://localhost:8421/secrets' \
 --header 'HandStack-IP: [LocalIP]' \
 --header 'HandStack-HostName: [HostName]' \
 --header 'HandStack-Environment: [EnvironmentName]' \
+--header 'hostAccessID: [HostAccessID 해시]' \
 --header 'Content-Type: application/json' \
 --data '{
     "Key": "PlainValue",
@@ -329,11 +330,12 @@ curl --location 'http://localhost:8421/secrets' \
 
 ## 키 삭제 API: `DELETE /secrets/{name}`
 
-관리자 조건을 확인한 뒤 지정한 키를 삭제합니다. 사용 중인 서비스 영향과 복구 수단을 확인하고 실습 키로 시험합니다.
+관리자 조건과 `hostAccessID` 헤더(관리 키)를 확인한 뒤 지정한 키를 삭제합니다. 사용 중인 서비스 영향과 복구 수단을 확인하고 실습 키로 시험합니다.
 
 - **요청 예제**
 ```bash
 curl --location --request DELETE "http://localhost:8421/secrets/[name]" \
+--header "hostAccessID: [HostAccessID 해시]" \
 --header "HandStack-MachineID: [Current Hardware ID]" \
 --header "HandStack-IP: [LocalIP]" \
 --header "HandStack-HostName: [HostName]" \

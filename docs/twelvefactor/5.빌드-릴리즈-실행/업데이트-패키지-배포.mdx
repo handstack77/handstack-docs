@@ -78,6 +78,8 @@ publish-package compress --publishpath=..\publish\win-x64\handstack --makefile=.
 
 Windows에서는 실행 중인 updater가 자기 파일을 덮어쓸 수 없어 `tools/updater`가 들어 있는 패키지는 적용에 실패합니다. 목록을 만들 때 `--exclude=tools/updater/**`로 제외하세요.
 
+`updater`는 서버마다 관리하는 `handstack-secrets.json`을 덮어쓰거나 삭제하지 않습니다. 이 보호가 없는 이전 `updater`를 쓰는 설치에 배포할 때는 `--exclude=**/handstack-secrets.json`을 지정해 변경분에 삭제 항목이 생기지 않게 하세요.
+
 ## 4. updater가 적용하는 방식
 
 :::info 설치 전에 공개 키를 넣으세요
