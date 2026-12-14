@@ -46,7 +46,7 @@ HTTP 상태가 200이어도 응답 본문에 `ExceptionText`가 있을 수 있�
 
 | 문구 | 발생 조건 | 확인할 것 |
 |---|---|---|
-| `인증 자격 증명 확인 필요` | `IsPermissionRoles`가 `true`인데 공개 경로나 사용자 역할 정규식이 요청 경로 `/{App}/{Project}/{Transaction}`와 맞지 않음 | `PermissionRoles` 정규식, 로그인 사용자 역할 |
+| `인증 자격 증명 확인 필요` | `IsPermissionRoles`가 `true`인데 공개 경로나 사용자 역할 정규식이 요청 경로 `/{App}/{Project}/{Transaction}`와 맞지 않음. 역할은 인증 티켓의 `ApplicationRoleID` 클레임, 없으면 `Roles` 클레임(티켓이 없으면 검증한 BearerToken 쿠키)에서 읽음 | `PermissionRoles` 정규식, 로그인 코드가 넣은 `ApplicationRoleID`·`Roles` 클레임 |
 | `앱 사용자 역할 또는 정책 권한 확인 필요` | 쿠키 사용자의 `Roles`·`Policys`·`TransactionTokens` 검사가 모두 실패 | 계약의 `Roles`, `Policys`, 사용자 역할 |
 | `BearerToken 역할 또는 정책 권한 확인 필요` | BearerToken 사용자의 같은 검사가 모두 실패 | 위와 같고 토큰의 `Policy.Claims` |
 | `'…' 애플리케이션, '…' 프로젝트 또는 … 역할 권한 확인 필요` | `UseApiAuthorize`가 `true`인 서비스에서 역할 검사 실패 | `UseApiAuthorize`, 역할 |

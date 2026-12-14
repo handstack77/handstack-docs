@@ -32,7 +32,7 @@ HTTP 200이어도 거래 응답 본문에 오류가 있을 수 있고, 브라우
 | ③ | 서버가 빈 값만 받음, `… Input Mapping 확인 필요` | 컨트롤 `belongID`에 거래 ID 누락, `syn-datafield` 이름, 폼 `dataFieldID`, 그리드 열 `belongID`(대상 컨트롤 없음/중복) |
 | ③ | 전송 전 검증 중단 | 그리드 열 `validators`(require/unique) 실패 → `afterTransaction('validators continue false')` |
 | ④ | `요청 가능화면 거래 매핑 정보 확인 필요` | `.txn` 서비스의 `AccessScreenID`에 호출 화면 ID 없음(다른 화면/팝업/공용 거래 호출) |
-| ④ | `인증 자격 증명 확인 필요` | 토큰 만료가 아니다. 서버 `IsPermissionRoles`가 켜진 상태에서 `PermissionRoles` 정규식(공개 경로·사용자 역할)이 요청 경로와 맞지 않음. 토큰 문제는 `거래 액세스 토큰 유효기간 만료`/`유효성 오류`/`IP 유효성 오류` 또는 `BearerToken …` 문구 |
+| ④ | `인증 자격 증명 확인 필요` | 토큰 만료가 아니다. 서버 `IsPermissionRoles`가 켜진 상태에서 `PermissionRoles` 정규식(공개 경로·사용자 역할)이 요청 경로와 맞지 않음. 역할은 `.Member` 쿠키가 아니라 인증 티켓(없으면 검증한 BearerToken 쿠키)의 `ApplicationRoleID` 클레임(없으면 `Roles`). 토큰 문제는 `거래 액세스 토큰 유효기간 만료`/`유효성 오류`/`IP 유효성 오류` 또는 `BearerToken …` 문구 |
 | ④ | `역할 또는 정책 권한 확인 필요` (`앱 사용자 …` 쿠키 / `BearerToken …`) | `Roles`/`Policys`/`TransactionTokens` 세 검사가 모두 실패. 메뉴 권한과 별개 |
 | ④ | `환경정보 구분코드 허용 안됨`, `애플리케이션 ID … 요청 가능 거래 매핑 정보 확인 필요` | 서버 `AvailableEnvironment`(비어 있어도 거부), `AllowRequestTransactions` |
 | ④ | `잘못된 요청`, `요청 만료`(180초), `중복 요청` | 서버 `IsValidationRequest`(기본 꺼짐)가 켜짐 — `GlobalID`가 분산 캐시에 시딩돼야 하고 1회용이며 `System.Routes`가 비어 있어도 `잘못된 요청`. 화면 로더 경로가 아닌 직접 호출(curl 등)은 `BypassGlobalIDTransactions`나 설정 확인. `중복 요청`은 `IsValidationGlobalID`도 필요 |
