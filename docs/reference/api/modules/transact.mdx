@@ -45,7 +45,7 @@ sidebar_position: 60
 
 1. 같은 PC에서 온 요청입니다. 연결 IP가 루프백이거나 서버의 수신 주소와 같고 `X-Forwarded-For`·`Forwarded`·`X-Real-IP` 같은 프록시 헤더가 없으면 키 없이 통과합니다.
 2. `AuthorizationKey` 요청 헤더가 모듈 설정 `AuthorizationKey`와 같습니다. 키는 헤더로만 읽고 쿼리·폼·경로 값은 받지 않습니다. 모듈 설정이 비어 있으면 `HostAccessID`에서 유도한 값을 쓰며, 같은 프로세스의 모듈과 `transact`는 같은 값을 씁니다. 서버가 다르면 양쪽에 같은 `AuthorizationKey`를 명시하세요.
-3. 호출 IP(`X-Forwarded-For` 우선)가 모듈 설정 `AllowClientIP`에 있습니다. 기본값은 빈 목록이며 `*`를 명시하면 모든 IP를 허용합니다.
+3. 호출 IP(실제 연결 IP, `UseForwardProxy`로 신뢰한 프록시 뒤에서는 전달받은 클라이언트 IP)가 모듈 설정 `AllowClientIP`에 있습니다. 기본값은 빈 목록이며 `*`를 명시하면 모든 IP를 허용합니다.
 
 - `AllowClientIP`의 기본값은 빈 목록입니다. `*`를 명시하면 모든 IP를 허용하는 이전 동작이므로 운영에서는 호출 IP로 좁히세요. 같은 PC 요청은 목록과 관계없이 통과합니다.
 - `transact`의 관리 API는 `SecurityHardening.LockdownMetadataEndpoints`가 `true`이면 `AllowClientIP`의 `*` 와일드카드로는 통과하지 못하고, 같은 PC 요청이거나 키가 일치하거나 명시적으로 등록한 IP여야 합니다. `ManagedController`의 `reset-contract`, `string-encrypt`, `string-decrypt`도 같은 기준입니다.

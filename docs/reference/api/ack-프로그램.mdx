@@ -288,6 +288,14 @@ curl "http://localhost:8421/diagnostics?hostAccessID=<SHA-256 소문자 16진 �
 - 컨테이너와 운영 설치는 `HostAccessID`에 16자 이상의 설치별 난수 값을 지정하세요. 컨테이너에 값을 지정하지 않으면 머신 ID가 비어 있는 이미지에서는 키가 호스트명(거래 응답에 포함되는 값)에서 만들어져 외부에서 계산할 수 있습니다. `CHANGE-ME` 같은 예시 문자열도 그대로 키의 입력이 되므로 쓰지 마세요. 현재는 코드에서 강제하지 않습니다.
 - `/secrets` 규칙의 `MachineID`로 보내는 값(시작 로그의 `호스트 하드웨어 ID`)은 `HostAccessID` 해시와 다른 값입니다. 머신 ID(읽지 못하면 호스트명)에 `HANDSTACK_HARDWARE_ID:` 접두사를 붙인 SHA-256이며 `HostAccessID` 설정과 무관합니다. 이전 버전에서 `handstack-secrets.json`에 등록한 `MachineID`(`ManagementHost`와 규칙 키)는 새 값으로 바꿔야 합니다. 머신 ID가 비어 있는 컨테이너는 컨테이너를 다시 만들면 값이 바뀔 수 있습니다.
 
+### 클라이언트 IP 판정
+
+`ack`와 `rdy`의 IP 제한(`WithOnlyIPs`), 모듈의 `AllowClientIP`, 토큰의 IP 검사는 다음 기준을 따릅니다.
+
+- 판정에는 실제 연결 IP만 씁니다. 클라이언트가 보낸 `X-Forwarded-For`는 직접 읽지 않습니다. 리버스 프록시 뒤에서는 `AppSettings:UseForwardProxy=true`를 설정해야 프록시가 전달한 클라이언트 IP가 반영됩니다. 같은 PC(루프백) 프록시는 기본으로 신뢰하고, 다른 서버의 프록시는 `ForwardProxyIP`에 IP 또는 CIDR로 등록합니다. 설정하지 않으면 모든 요청이 프록시 IP로 보입니다.
+- `AppSettings:WithOnlyIPs`에 값이 있으면 정적 파일·API·관리 엔드포인트·허브를 포함한 모든 경로에 적용하고, 목록에 없는 IP는 403입니다. 프록시 헤더가 없는 같은 PC 요청은 목록과 관계없이 통과합니다. 따라서 같은 PC의 리버스 프록시가 `UseForwardProxy` 없이 프록시 헤더도 붙이지 않고 전달하면 외부 요청이 모두 통과하므로 반드시 설정하세요.
+- IPv6 연결은 IPv6 주소 그대로 비교합니다(IPv4-mapped 주소만 IPv4로 읽습니다). IPv6 클라이언트를 허용하려면 목록에 IPv6 주소를 적습니다.
+
 ### 모듈 직접 호출 접근 제어
 
 `dbclient`, `graphclient`, `function`, `command`, `prompter`, `repository`(`Refresh`), `logger`, `transact`의 직접 호출은 `HostAccessID`와 별개로 각 모듈 `module.json`의 `AuthorizationKey`·`AllowClientIP`로 판정합니다. 같은 PC에서 프록시 헤더 없이 들어온 요청은 키 없이 통과하고, 그 밖의 요청은 `AuthorizationKey` 헤더가 일치하거나 호출 IP가 `AllowClientIP`에 있어야 하며 실패하면 `400`입니다. `AllowClientIP` 기본값은 빈 목록이고 `AuthorizationKey`가 비면 `HostAccessID`에서 유도한 값을 씁니다. 자세한 규칙은 [계약 관리 API 공통 규칙](/docs/reference/api/modules/transact#계약-관리-api-공통-규칙)을 보세요.
