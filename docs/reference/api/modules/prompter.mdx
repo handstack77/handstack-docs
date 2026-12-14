@@ -51,6 +51,8 @@ ApplicationID|ProjectID|TransactionID|PromptID
 
 프롬프트 본문은 `${ParameterName}` 형태로 요청 값을 치환합니다. `authorization`, `headers`, `body` 속성처럼 값 전체를 파라미터로 받을 때는 `@ParameterName` 형식을 사용합니다. statement의 `role` 기본값은 `user`이며, 시스템 지시문으로 전달할 계약만 `role="system"`을 명시합니다. `<message>`의 `role`을 생략하면 statement role을 상속합니다.
 
+치환은 계약 본문을 한 번만 훑습니다. 요청 값 안에 든 `${...}`, `#{...}`, `{@...}`, `@이름`, `@{...}`는 다시 해석하지 않고 문자 그대로 모델에 전달합니다. 코드도움 치환식 `@{CodeHelpID|ApplicationID|BusinessID|TransactionID|FunctionID|Parameters}`는 계약에 직접 적은 것만 실행됩니다. 따라서 치환식 전체를 파라미터 값으로 전달해 실행할 수 없습니다.
+
 ## Jev·Ollama 판단 계약
 
 `<decision>` statement는 TypeSafe Jev 또는 로컬 Ollama의 `/v1/systemone`을 호출합니다.

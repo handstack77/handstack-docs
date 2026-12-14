@@ -36,7 +36,7 @@ USER: ${UserMessage}
 </mapper>
 ```
 
-- 본문의 `${이름}`은 요청 파라미터로 치환된다. `authorization`/`headers`/`body` 속성처럼 값 **전체**를 받을 때는 `@이름`을 쓴다. 사용자 입력은 지시문과 분리해 파라미터로만 넣는다.
+- 본문의 `${이름}`은 요청 파라미터로 치환된다. `authorization`/`headers`/`body` 속성처럼 값 **전체**를 받을 때는 `@이름`을 쓴다. 사용자 입력은 지시문과 분리해 파라미터로만 넣는다. 치환은 한 번만 하며, 값 안의 `${}`·`@{…}`는 해석하지 않는다(코드도움 `@{…}`는 계약에 직접 적은 것만 실행).
 - `role` 기본값은 `user`. 시스템 지시문으로 보낼 계약만 `role="system"`. `<message role="…">`를 여러 개 두면 역할별 메시지로 구성하고, role을 생략하면 statement의 role을 상속한다. Ollama의 일부 모델은 비어 있지 않은 `user` 메시지를 요구한다.
 - 이미지·오디오: `<media id="@Image1" type="Image" mimeType="image/png" required="N" />`. 값은 접두사 없는 순수 Base64. `<param>`과 id가 겹치면 안 되고 제공자/모델이 해당 modality를 지원해야 한다.
 - 출력은 보통 `PromptResult` 문자열 한 컬럼이다. `outputmeta`가 응답 JSON의 내부 경로를 개별 컬럼으로 풀어 주지는 않는다. 구조화 결과가 필요하면 프롬프트가 JSON을 출력하게 하고 호출 쪽(화면/함수)이 파싱·스키마 검증한다.
