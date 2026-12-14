@@ -71,7 +71,7 @@ curl "http://localhost:8421/diagnostics?hostAccessID=<SHA256 해시>"
 
 ## handstack CLI
 
-CLI는 게시 산출물의 `tools/handstack`에 있다. 명령(`list`, `start`/`startlog`/`stop`, `configuration`, `purgecontracts`, `contractpack`, `encrypt|decrypt`, `compress|extract`, `create`, `replacetext`, `task`, `synusage`, `publickey`, `encryptcontracts`)과 옵션은 `startup/HandStack-CLI-사용법`. `contractpack`은 확장자를 **바꾸는** 명령이고 백업 ZIP은 `--options true`일 때만 만들어진다.
+CLI는 게시 산출물의 `tools/handstack`에 있다. 명령(`list`, `start`/`startlog`/`stop`, `configuration`, `purgecontracts`, `contractpack`, `encrypt|decrypt`, `compress|extract`, `create`, `replacetext`, `task`, `synusage`)과 옵션은 `startup/HandStack-CLI-사용법`. `contractpack`은 확장자를 **바꾸는** 명령이고 백업 ZIP은 `--options true`일 때만 만들어진다.
 
 ## 로그·장애 대응
 
