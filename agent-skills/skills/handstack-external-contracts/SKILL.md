@@ -36,7 +36,7 @@ description: HandStack의 command(.bas, CLI 실행·외부 HTTP 호출, CommandT
 ## repository (.rpo)
 
 - **메타데이터 거래**: `Transaction*` 항목이 가리키는 `.txn`/`.dbc`가 모두 있어야 한다. 파일을 물리적으로 복사하는 것만으로 메타데이터가 생기지 않으며 삭제·이관은 repository API로 한다.
-- **확장자(`UploadExtensions`)는 서버가 검사하지 않는다.** 서버 측 차단이 필요하면 업로드 후 검증 로직을 따로 둔다고 보고한다. 크기·경로 안전성·건수는 서버가 강제한다.
+- 크기·확장자(`UploadExtensions`)·경로 안전성·건수는 서버가 강제한다. 파일 내용(매직 바이트)은 검사하지 않으므로, 내용 검증이 필요하면 업로드 후 검증 로직을 따로 둔다고 보고한다.
 - 신규 작성 중에는 임시 `dependencyID`로 올리고 저장 성공 후 `updateDependencyID`로 업무 키로 옮긴다.
 - 단일 파일 저장소(`IsMultiUpload: false`)는 새 파일을 올리면 이전 파일을 지운다. `AccessMethod`와 다운로드 URL 노출 범위를 최소화한다.
 - 저장 경로(`PhysicalPath`)와 DB 경로는 환경별 값이다. 운영 경로를 소스에 새로 쓰지 않는다.

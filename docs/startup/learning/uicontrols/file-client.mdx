@@ -260,6 +260,8 @@ syn.uicontrols.$fileclient.uploadUI(uploadOptions);
 
 이 콜백은 업로드 팝업(iframe)이 부모 창으로 `postMessage`를 보내면, `$fileclient`가 이를 가로채(`window`의 `message` 이벤트) 페이지 스크립트 객체(`window[syn.$w.pageScript]`)의 `event.<콜백이름>` 함수를 찾아 `(action, result)` 형태로 호출하는 방식으로 동작합니다. 콜백이 호출되고 나면 열려 있던 업로드 다이얼로그도 자동으로 닫힙니다(`$.modal.close()`).
 
+콜백 메시지는 업로드를 요청한 화면의 호스트·포트가 repository 주소와 같거나, 화면 주소(스킴·호스트·포트)가 `WithOrigins`에 있을 때 전달됩니다.
+
 ## 참고: 업로드 콜백(fileUpdateCallback) 결과 객체 구조
 
 콜백은 `callback(action, result)` 형태로 호출되며, 업로드 완료 시 `action`은 `'upload'`, `result`는 다음 구조입니다.

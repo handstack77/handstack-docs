@@ -69,7 +69,7 @@ let $mypage = {
 
 ## 알아 둘 점
 
-- **확장자/개수 제한은 서버가 강제하지 않습니다.** repository 는 파일 크기만 서버에서 검사하므로, 확장자(`UploadExtensions`)와 개수(`UploadCount`)는 컨트롤이 업로드 전에 검사해 거부합니다(`fileRejected` 이벤트).
+- **확장자와 개수는 서버도 검사합니다.** 개수(`UploadCount`)는 메타데이터를 관리하는 저장소에만 적용됩니다. 컨트롤은 확장자(`UploadExtensions`)와 개수를 업로드 전에 먼저 검사해 거부합니다(`fileRejected` 이벤트).
 - **단일 파일 저장소**(`IsMultiUpload: false`)는 새 파일을 올리면 서버가 이전 파일을 지우므로, 화면에서도 새 파일 업로드가 성공하면 이전 파일을 교체합니다. 여러 파일을 한꺼번에 놓으면 마지막 파일만 올라갑니다.
 - **저장 경로(`customPath1~3`)**: 파일은 `PhysicalPath/{customPath1}/{customPath2}/{customPath3}/{정책 경로(연도 등)}` 에 저장되고, repository 모듈의 다운로드는 항목에 기록된 `CustomPath1~3` 으로 같은 위치를 계산해 검증합니다. 따라서 `customPath1~3` 을 지정하든 안 하든 다운로드됩니다. 이전 버전 repository 모듈은 `PhysicalPath/{ApplicationID}` 아래 파일만 허용해서 기본 설정에서 `파일 경로 확인 필요`(400)가 났으며, 이 경우 `customPath1: 'ApplicationID 값'` 으로 우회할 수 있습니다(예제는 이 값을 지정해 두 버전 모두에서 동작합니다).
 - 보호된 저장소(`AccessMethod: protected`)는 `Referer` 주소가 요청을 받은 주소와 같거나 서버의 `WithOrigins` 에 있어야 다운로드됩니다. 다른 도메인의 repository 를 쓰려면 화면 주소를 그 서버의 `WithOrigins` 에 등록하고 CORS 를 허용합니다.
