@@ -213,7 +213,7 @@ section.reference-page img { max-height: 440px; max-width: 100%; object-fit: con
 이제 Visual Studio에서 프로젝트를 직접 열어 구조를 살펴봅시다.
 
 1. Visual Studio 2022 Community를 실행합니다.
-2. `$(HANDSTACK_SRC)/handstack.sln` 파일을 엽니다.
+2. `$(HANDSTACK_SRC)/handstack.slnx` 파일을 엽니다.
 3. 솔루션 탐색기에서 오늘 배운 디렉토리들을 찾아보세요.
 4. 각 디렉토리의 역할과 설명을 마음속으로 매칭시켜 봅니다.
 
