@@ -53,17 +53,17 @@
 | `syn-options` | 컨트롤 옵션(JS 객체 리터럴). 문법 오류는 초기화 오류가 된다 |
 | `syn-events` | 연결할 이벤트 이름 배열 `['click','change']`. 선언해야 `event.{id}_{이벤트}`가 호출된다 |
 
-`syn-options` 공통 키: `belongID`(거래 ID 문자열/배열), `dataType`(`string`/`number`/`int`/`bool`/`date`), `controlText`, `validators`(`require`,`unique`,`numeric`,`email`,`date`,`url`,`ipaddress`), `required`, `editType`, `maxlength`, `toSynControl`, `triggerConfig`, `transactConfig`, `bindingID`, `tooltip`.
+`syn-options` 공통 키: `belongID`(거래 ID 문자열/배열), `dataType`(`string`/`number`/`int`/`bool`/`date`), `controlText`, `validators`, `required`, `editType`, `maxlength`, `toSynControl`, `triggerConfig`, `transactConfig`, `bindingID`, `tooltip`. 폼 컨트롤의 형식 검사(`numeric`,`email`,`date`,`url`,`ipaddress`)는 기본 `syn.domain.js`에서 `require`와 함께 줘야 실행된다(`['email']`만으로는 검사하지 않는다).
 
 `id`의 접두어(헝가리안): `btn` 버튼, `hdn` hidden, `txt` 텍스트/textarea, `pin` 비밀번호, `num` 숫자, `chk` 체크박스, `rdo` 라디오, `ddl` select, `grd` syn_auigrid/syn_grid, `lst` syn_list, `tvl` syn_tree, `cht` 차트, `chp` syn_codepicker, `dtp` 날짜/기간, `edt` HTML/소스 편집기, `sig` 서명, `fdz` 파일 드롭존, `org` 조직도, `src` syn_data, `ctx` 컨텍스트 메뉴. 파일 업로드(`syn_fileclient`)는 프로젝트별 접두어를 쓰는 경우가 있으니 이웃 화면을 따른다.
 
-`belongID` 예:
+`belongID` 예(기간 선택은 시작·종료 입력 두 개가 생긴다. `startDataFieldID`/`endDataFieldID`가 없으면 필드 이름은 `{id}_StartedAt`/`{id}_EndedAt`다):
 
 ```html
 <input type="text" id="txtTitle" syn-datafield="Title" syn-options="{belongID: ['LD01', 'MD01'], editType: 'text'}" maxlength="100">
 <input type="hidden" id="hdnCreatedUserNo" syn-datafield="CreatedUserNo" syn-options="{belongID: ['MD01']}">
 <select class="form-select" id="ddlStatus" syn-datafield="Status" syn-options="{belongID: ['LD01'], dataSourceID: 'CHP001', parameters: '@GROUPCODE:STATUS;', local: false, toSynControl: true}"></select>
-<syn_dateperiodpicker id="dtpPeriod" syn-datafield="Period" syn-options="{value: 'day:-7', belongID: ['LD01']}"></syn_dateperiodpicker>
+<syn_dateperiodpicker id="dtpPeriod" syn-options="{value: 'day:-7', startDataFieldID: 'FromDate', endDataFieldID: 'ToDate', belongID: ['LD01']}"></syn_dateperiodpicker>
 ```
 
 서버로 보내야 하는데 사용자에게 보일 필요 없는 값(사용자 번호, 회사 번호, 플래그)은 `hidden` 입력에 `syn-datafield`+`belongID`를 주고 `pageLoad`에서 `syn.$w.User`/`syn.$w.Variable` 값을 채운다. 어떤 값이 존재하는지는 로그인·셸 코드를 확인한다.
@@ -109,11 +109,10 @@
 - 튜플 10번째 값(인덱스 9)은 `children`(열 그룹 헤더용 하위 컬럼 배열)이다.
 - `columns`는 **튜플(배열)** 로만 해석된다. `{header, dataField, width}` 같은 객체형 컬럼 정의는 `syn_auigrid`에서 동작하지 않는다.
 - 저장 거래는 수정 불가 키(예: 수정 전 키 `BeforeXxx`)를 숨김 열로 함께 보내는 패턴을 쓴다. 키가 편집 가능한 그리드에서는 수정 전 값을 별도 열에 담아 `WHERE`에 쓴다.
-- 열 정의를 `{dataField, headerText, ...}` 객체 형태로 쓰는 화면도 있다. 한 그리드 안에서 두 형식을 섞지 않고 이웃 화면의 형식을 유지한다.
 - 행 추가/삭제 버튼은 JS 없이 `triggerConfig`로 만든다(아래).
 
 ```html
-<button type="button" id="btnAddRow" class="btn btn-icon" syn-options="{triggerConfig: {
+<button type="button" id="btnAddRow" class="btn btn-icon" aria-label="행 추가" syn-options="{triggerConfig: {
     triggerEvent: 'click', triggerID: 'grdList', action: 'syn.uicontrols.$auigrid.insertRow',
     params: {options: {sourceValueID: ['DataList1@Code','MainForm@hdnCreatedUserNo'],
                        targetColumnID: ['ParentCode','CreatedUserNo'], focusColumnID: 'Code'}}}}">
@@ -144,7 +143,8 @@
 <syn_htmleditor id="edtContent" syn-datafield="Content" style="width:100%;height:320px;" syn-options="{repositoryID: 'MYREPO02'}"></syn_htmleditor>
 ```
 
-- 라디오/체크박스 그룹은 `name`을 공유하고 `syn-datafield`를 모두 같은 이름으로 준다. 체크 값은 `checkValue`/`unCheckValue`.
+- 입력 수집은 컨트롤 요소 하나가 필드 하나다. 같은 폼에서 둘 이상에 같은 `syn-datafield`를 주면(라디오 그룹 포함) 그 필드는 `Input Mapping 확인 필요` 경고와 함께 전송되지 않는다. 라디오는 요소별 선택 여부(true/false)를 보내므로, 그룹의 선택값은 `syn.uicontrols.$radio.getSelectedByValue(name)`으로 읽어 `hidden` 컨트롤에 넣어 보낸다.
+- 폼 체크박스 값은 `syn-options`의 `checkedValue`/`uncheckedValue`(기본 `'1'`/`'0'`)다. 그리드 체크박스 열 옵션은 `checkValue`/`unCheckValue`다.
 - 코드 목록을 채우는 `select`/그리드 `dropdown`은 `dataSourceID`(코드도움 거래) + `parameters: '@GROUPCODE:값;'` 또는 `local:true`와 `config.dataSource` 로컬 목록을 쓴다.
 - 서명(`syn_signaturepad`) 값은 base64 data URL 문자열, 파일 드롭존 값은 파일 항목 배열이다.
 - 컨트롤별 옵션·메서드는 배포된 `uicontrols/{컨트롤}/README.md`·`API.md`(정본)와 `startup/learning/uicontrols/*` 문서(MCP `search_docs`)에서 확인한다. 존재하는 `syn_*` 태그 목록은 [디자인 시스템 6절](design-system.md#6-존재하지-않는-클래스와-알려진-함정).

@@ -13,9 +13,9 @@ HandStack의 빌드·배포는 대부분 **`HANDSTACK_HOME`이라는 실행 폴�
 2. 아래를 확정한다. 모르면 사용자에게 묻고, 추측으로 서버 주소나 계정을 만들지 않는다.
    - CI 도구와 러너 OS(Windows/Linux), 소스 저장소와 브랜치 전략
    - 배포 대상 형태: IIS/서비스/프로세스 관리자, 컨테이너, 업데이트 호스트(`deploy`/`updater`)
-   - 환경(`ACK_ENVIRONMENT` D/S/P)별 설정 소스와 비밀 주입 방법
+   - 환경(`ACK_ENVIRONMENT`, `RunningEnvironment` D/S/P/T)별 설정 소스와 비밀 주입 방법
    - 롤백 허용 시간, 점검(무중단 여부), 승인 절차(운영은 수동 승인 권장)
-3. 읽기 전용 점검기로 현황을 본다: `scripts/pipeline_lint.py <저장소 루트>` — 비밀 리터럴, 공유 폴더 미러링, 홈 삭제, 인자 없는 `handstack stop`, `publish`의 홈 격리 누락, 환경 혼재, Docker 기반 이미지 버전, 배포 호스트 키 공백을 찾는다(값은 마스킹, 결과는 후보).
+3. 읽기 전용 점검기로 현황을 본다: `scripts/pipeline_lint.py <저장소 루트>` — 비밀 리터럴, 공유 폴더·홈 미러링, 홈 삭제, 대상이 넓은 `handstack stop`, csproj 빌드 부작용, `publish`의 홈 격리 누락, 환경 혼재, Docker 기반 이미지 버전, 배포 호스트 키 공백을 찾는다(값은 마스킹, 결과는 후보).
 
 ## 파이프라인 단계와 게이트
 
@@ -27,7 +27,7 @@ HandStack의 빌드·배포는 대부분 **`HANDSTACK_HOME`이라는 실행 폴�
 | 2 | 정적 점검 | 변경 화면·계약 점검(`hs_inspect.py`, `design_lint.py`), JSON/XML 파싱, `node --check`, `pipeline_lint.py` | ERROR 0, 비밀 0 |
 | 3 | 빌드 | 의존성 복원, 모듈 Release 빌드 | 빌드 성공, 경고 정책 |
 | 4 | 패키징 | 정적 리소스 번들링, 계약 확장자 변환(`contractpack`, 쓰는 경우), 필요 시 `publish` | 산출물 목록 생성 |
-| 5 | 격리 스모크 | **임시 `HANDSTACK_HOME`**에 설치해 `ack` 기동, `/checkip`, 대표 거래 실행 | 응답 정상 |
+| 5 | 격리 스모크 | **임시 홈**에 설치해 `ack` 기동, `/checkip`, 대표 거래 실행 | 응답 정상 |
 | 6 | 릴리즈 기록 | 버전, 커밋, 모듈 목록, 대상 환경, 적용 설정 | 기록 저장 |
 | 7 | 배포 | 선택한 방식([배포 방식](references/deploy-methods.md)), 운영은 승인 | 백업·롤백 경로 확인 |
 | 8 | 배포 후 확인 | 헬스체크, 대표 거래, 로그 오류, 버전 확인 | 실패 시 자동 중단·롤백 안내 |
@@ -45,9 +45,10 @@ HandStack의 빌드·배포는 대부분 **`HANDSTACK_HOME`이라는 실행 폴�
 ## 반드시 지킬 안전 규칙 (프레임워크 소스로 확인한 사실 포함)
 
 - **`publish.*`는 대상 publish 폴더를 먼저 삭제하고 `HANDSTACK_HOME/contracts`도 삭제한다.** 그 뒤 모듈 빌드(후처리)가 다시 채운 경우에만 그 폴더를 산출물로 복사한다. 공유 홈에서 돌리지 말고 `HANDSTACK_HOME`을 작업 폴더 아래 임시 경로로 지정해서 실행한다.
-- 모듈 빌드의 PostBuild가 `HANDSTACK_HOME`의 모듈 폴더를 삭제 후 복사하는 프로젝트가 많다. CI 러너의 홈과 운영 홈이 같은 경로를 가리키지 않게 한다.
+- **`HANDSTACK_HOME`만 바꾸거나 `OutputPath`만 돌려서는 모듈 빌드가 격리되지 않을 수 있다.** csproj의 PreBuild/PostBuild에서 삭제·복사 대상에 쓰인 속성을 모두 `-p:<속성>=<임시 경로>`로 재정의하고, 값이 비면 빌드하지 않는다(대상이 드라이브 루트 아래로 계산될 수 있다). 실행 중인 프로세스를 종료하는 `Exec`이 있는지도 본다.
+- `ack`/`rdy`는 `IsModulePurgeContract`가 `true`면 시작할 때 `contracts`를 비운다. 계약은 모듈의 `Contracts`로 배포한다.
 - `robocopy /mir`, `rsync --delete`로 **여러 모듈이 공유하는 `contracts` 폴더**를 동기화하면 다른 모듈의 계약이 삭제된다. 모듈 전용 폴더(`modules/{모듈}/Contracts`)만 미러링하거나 공유 폴더는 `/e`(추가 복사)를 쓴다. `robocopy` 종료 코드 0~7은 성공이고 8 이상이 실패다.
-- 인자 없는 `handstack stop`, `purgecontracts`, `HANDSTACK_HOME` 삭제 명령은 대상 경로를 출력해 확인한 뒤에만 실행한다.
+- `--pid`/`--port` 없는 `handstack stop`(`--all` 포함, 범위는 `handstack-host-operations`), `purgecontracts`, `HANDSTACK_HOME` 삭제 명령은 대상 경로를 출력해 확인한 뒤에만 실행한다.
 - 배포 호스트(`deploy`)는 `ManagementKey`(16자 이상)가 없으면 **업로드를 거부한다.** 운영은 키를 환경 변수로 주입하고 네트워크를 제한한다. `updater`는 `tools/updater/update-public-key.pem`으로 패키지 서명을 확인하고 크기·SHA-256을 검증한다. 서버가 서명하므로 업로드 키와 서명 개인 키를 함께 보호하고, 매니페스트·패키지 경로는 HTTPS와 접근 제어로 보호한다.
 - 설정 파일 덮어쓰기(`syn.config.json`, `appsettings.*`)는 **배포 대상 환경 이름과 소스 파일 이름이 일치**하는지 파이프라인이 검사한다(운영 잡에서 개발 설정을 복사하는 실수를 막는다).
 - 비밀(API 토큰, 계정, 키, 연결 문자열, `HostAccessID`)은 스크립트·문서·저장소에 평문으로 두지 않고 CI 비밀 저장소나 환경 변수로 주입한다. 이미 평문으로 노출된 비밀은 폐기·재발급한다.

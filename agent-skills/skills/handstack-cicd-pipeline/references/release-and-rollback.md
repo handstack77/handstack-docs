@@ -17,7 +17,7 @@
 | 브랜치·커밋 ID | 소스 저장소 |
 | 매개변수 | `publish` 인자(os/action/configuration/arch), 빌드 구성 |
 | 포함 모듈 | 모듈 이름과 버전(`module.json` `Version`) |
-| 대상 환경 | `ACK_ENVIRONMENT`(D/S/P), 서버/컨테이너 식별 |
+| 대상 환경 | `ACK_ENVIRONMENT`(D/S/P/T), 서버/컨테이너 식별 |
 | 적용 설정 | 사용한 설정 파일 이름(값은 기록하지 않음) |
 | 패키지 | 업데이트 ZIP 이름·SHA-256, 이미지 태그·다이제스트 |
 | 배포 후 확인 | 항목별 결과 |

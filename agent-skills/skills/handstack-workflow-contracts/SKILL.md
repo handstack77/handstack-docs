@@ -11,8 +11,8 @@ description: HandStack transact 워크플로 계약(CommandType W, Services[].Wo
 
 | 상황 | 선택 |
 |---|---|
-| 한 SQL 계약 안에서 여러 문장을 한 트랜잭션으로 저장 | `.dbc` 다중 `seq` + `TransactionScope` (`handstack-transaction-contracts`) |
-| 같은 모듈 안의 간단한 입출력 연결 | 순차 거래(`S`) |
+| 한 SQL 계약 안에서 여러 문장을 한 트랜잭션으로 저장 | `.dbc` 다중 `seq` + `TransactionScope` (`handstack-dbclient-contracts`, `handstack-transaction-contracts`) |
+| 입출력 인덱스 매핑만으로 서비스 몇 개를 이어 실행(다른 거래·CommandType 가능) | 순차 거래(`S`) |
 | 서로 다른 실행 모듈(D/G/F/P/C)과 하위 워크플로를 섞고 중간 결과를 검증 | 워크플로 |
 
 화면이 거래를 여러 번 호출해 이어 붙이면 왕복이 늘고 부분 실패를 다루기 어렵다. 다만 워크플로도 단계마다 별개의 요청이므로 **전체가 하나의 DB 트랜잭션으로 롤백되지 않는다.**
@@ -30,9 +30,9 @@ description: HandStack transact 워크플로 계약(CommandType W, Services[].Wo
 - **최종 응답 `dataSet`은 마지막 단계 결과가 아니라 `IncludeResult: true`인 모든 단계의 비어 있지 않은 결과를 `{StepID}_{FieldID}`로 누적한 목록**이다. 모듈 README의 "마지막 단계 결과"는 구현과 다르다. 앞 단계 결과를 빼려면 `IncludeResult: false`.
 - `OutputMappings`는 별칭을 추가할 뿐 응답 `dataSet`을 바꾸지 않는다. 이름 바꿈과 필수 값 확인용이다.
 - `NotEmpty`/`Empty`/`Single`은 `Value`가 아니라 `Collection`을 읽고, `NotEmpty`는 null을 통과시킨다. null 방지는 `NotNull`을 함께 쓴다.
-- 같은 이름의 필드가 여러 단계에 있으면 `SourceStepID`를 명시한다(생략=현재 단계).
+- 같은 이름의 필드가 여러 단계에 있으면 `SourceStepID`를 명시한다. 생략하면 `InputMappings`는 지금까지 유지된 요청 payload를, `Assertions`는 현재 단계 결과를 읽는다.
 - 단계가 늘수록 장애 범위가 넓어진다. 단계별 `timeout`(대상 서비스 설정), 폴백, 검증을 계약에 명시한다. 단계 안에서 데이터를 바꾸는 서비스를 여러 개 호출하면 부분 성공이 남으므로 보상 단계나 멱등성을 설계한다.
-- `Authorize`/`Roles`/`AccessScreenID`는 워크플로 서비스 자체에 적용되고 각 단계의 대상 서비스에는 단계 실행 경로의 설정이 적용된다. 민감한 서비스를 워크플로로 우회 노출하지 않는지 확인한다.
+- `Authorize`/`Roles`/`AccessScreenID`는 **워크플로 서비스에서만 검사**하며 대상 서비스의 설정은 단계마다 다시 검사하지 않는다. 워크플로 서비스의 권한을 가장 민감한 단계에 맞추고, 민감한 서비스가 워크플로로 우회 노출되지 않는지 확인한다.
 - **일회성 워크플로**(`X-Workflow-Contract`)는 서버 측 임의 흐름 실행을 연다. 운영에서는 허용 범위(`DynamicWorkflowTransaction`/`DynamicWorkflowServices`)를 최소화하고 `EnforceWorkflowContractGuard`를 켠다. 설정을 사용자가 요청하지 않았는데 바꾸지 않는다.
 - AI 파이프라인(의도 분류 → 함수 선택 → 실행)은 `P` 단계의 `PromptResult`를 `OutputMappings`로 다음 단계 입력에 넘기는 패턴이 샘플이다. 모델 출력은 비결정적이므로 `Assertions`로 형식을 검증하고 실패 경로를 둔다.
 

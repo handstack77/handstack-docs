@@ -9,9 +9,9 @@ description: HandStack의 command(.bas, CLI 실행·외부 HTTP 호출, CommandT
 
 | 계약 | 확장자(IDE) | CommandType | 모듈 | 위치 | 형식의 대표 문서 |
 |---|---|---|---|---|---|
-| command | `.bas` | `C` | command | `Contracts/command/{App}/{Project}/{TransactionID}.bas` | `reference/api/modules/command`의 "계약 파일 형식 (.bas)" |
-| graphclient | `.cyp` | `G` | graphclient | `Contracts/graphclient/{App}/{Project}/{TransactionID}.cyp` | `reference/api/modules/graphclient`의 "계약 파일 형식 (.cyp)" |
-| repository | `.rpo` | (거래 아님) | repository | `Contracts/repository/{App}/{모듈}.rpo` | `reference/api/modules/repository`의 "저장소 선언 (.rpo)" |
+| command | `.bas` 또는 `.xml` | `C` | command | `Contracts/command/{App}/{Project}/{TransactionID}.bas` | `reference/api/modules/command`의 "계약 파일 형식 (.bas)" |
+| graphclient | `.cyp` 또는 `.xml` | `G` | graphclient | `Contracts/graphclient/{App}/{Project}/{TransactionID}.cyp` | `reference/api/modules/graphclient`의 "계약 파일 형식 (.cyp)" |
+| repository | `.rpo` 또는 `.json` | (거래 아님) | repository | `Contracts/repository/{App}/{모듈}.rpo` | `reference/api/modules/repository`의 "저장소 선언 (.rpo)" |
 
 요소 이름, 치환 규칙(`{@이름}`/`{#이름}`), 인증·본문 형식, 저장소 항목의 의미와 서버가 강제하는 범위는 위 문서가 대표다. 이 스킬은 작업 순서와 허용 범위 점검만 둔다.
 
@@ -22,7 +22,7 @@ description: HandStack의 command(.bas, CLI 실행·외부 HTTP 호출, CommandT
 ## command (.bas)
 
 - 실행 파일과 인자를 **셸 없이 분리**해 선언한다. 사용자 입력은 인자나 JSON 본문에 `{#…}`로 넣고 문자열을 이어 붙여 명령줄을 만들지 않는다.
-- 실행 파일이 서버 `Security.AllowedExecutableBasePaths` 허용 경로 안에 있는지 확인한다(비어 있으면 정책 검토를 요청한다).
+- `Security.AllowedExecutableBasePaths`가 비어 있으면 모든 실행 파일이 허용된다. 비어 있으면 정책 검토를 요청하고, 있으면 실행 파일이 그 안인지 확인한다.
 - 인증 키·토큰은 계약에 고정하지 않고 파라미터나 서버 설정으로 주입한다. 예제 도메인을 운영 값으로 바꿔 커밋하지 않는다.
 - `timeout`, `successExitCodes`, `maxOutputBytes`를 명시한다. 출력은 `maxOutputBytes`에서 잘린다.
 - 테스트 중에 패키지 설치, 메일 발송, 운영 명령을 실행하지 않는다. 실제 외부 API 호출이 필요하면 모의 서버나 승인된 대상으로 제한한다.
@@ -36,9 +36,9 @@ description: HandStack의 command(.bas, CLI 실행·외부 HTTP 호출, CommandT
 ## repository (.rpo)
 
 - **메타데이터 거래**: `Transaction*` 항목이 가리키는 `.txn`/`.dbc`가 모두 있어야 한다. 파일을 물리적으로 복사하는 것만으로 메타데이터가 생기지 않으며 삭제·이관은 repository API로 한다.
-- 크기·확장자(`UploadExtensions`)·경로 안전성·건수는 서버가 강제한다. 파일 내용(매직 바이트)은 검사하지 않으므로, 내용 검증이 필요하면 업로드 후 검증 로직을 따로 둔다고 보고한다.
-- 신규 작성 중에는 임시 `dependencyID`로 올리고 저장 성공 후 `updateDependencyID`로 업무 키로 옮긴다.
-- 단일 파일 저장소(`IsMultiUpload: false`)는 새 파일을 올리면 이전 파일을 지운다. `AccessMethod`와 다운로드 URL 노출 범위를 최소화한다.
+- 크기·확장자(`UploadExtensions`)·경로 안전성은 서버가 강제한다. 건수 제한과 단일 파일 교체는 메타데이터를 관리하는 저장소에서만 동작한다(`IsFileUploadDownloadOnly: true`이면 적용되지 않는다). 파일 내용(매직 바이트)은 검사하지 않으므로, 내용 검증이 필요하면 업로드 후 검증 로직을 따로 둔다고 보고한다.
+- 화면의 기본 흐름은 `$fileclient.getFileSetting(컨트롤ID)` → `dependencyID`에 업무 키 지정 → `uploadUI` → 콜백이다. 목록은 `getItems`, 내려받기는 `fileDownload`를 쓴다. 업로드와 조회의 `applicationID`·`businessID`가 다르면 파일이 보이지 않는다. 업무 키가 아직 없을 때만 임시 `dependencyID`로 올리고 저장 성공 후 `updateDependencyID`로 옮기며 실패도 처리한다.
+- 단일 파일 저장소(`IsMultiUpload: false`)는 **업로드 시점에** 이전 파일을 지우며 화면에서 저장을 취소해도 복구되지 않는다. `AccessMethod`의 `protected`는 인증이 아니므로 기밀 파일에 쓰지 않는다. `private`은 로그인만 확인하고 파일 소유 권한은 확인하지 않는다. 다운로드 URL 노출 범위를 최소화한다.
 - 저장 경로(`PhysicalPath`)와 DB 경로는 환경별 값이다. 운영 경로를 소스에 새로 쓰지 않는다.
 
 ## 검증

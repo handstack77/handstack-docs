@@ -1,12 +1,13 @@
 # HandStack 개발자 스킬
 
-HandStack(syn.js 화면 + transact/dbclient 계약 기반 업무 앱) 프로젝트를 개발하는 사람을 위한 **Claude Code · Codex CLI 공용 스킬 15개**와 점검 도구(`hs_inspect.py`, `design_lint.py`)다. 특정 프로젝트에 종속되지 않으며, 각 스킬은 작업 대상 저장소의 `AGENTS.md`/`CLAUDE.md`/`DESIGN.md`를 먼저 읽고 그 규약을 우선하도록 작성했다.
+HandStack(syn.js 화면 + transact/dbclient 계약 기반 업무 앱) 프로젝트를 개발하는 사람을 위한 **Claude Code · Codex CLI 공용 스킬 16개**와 점검 도구(`hs_inspect.py`, `design_lint.py`)다. 특정 프로젝트에 종속되지 않으며, 각 스킬은 작업 대상 저장소의 `AGENTS.md`/`CLAUDE.md`/`DESIGN.md`를 먼저 읽고 그 규약을 우선하도록 작성했다.
 
 | 스킬 | 언제 쓰나 |
 |---|---|
 | [handstack-feature-delivery](skills/handstack-feature-delivery/SKILL.md) | 새 업무 기능·화면 구현, 필드/조회 조건/버튼 추가 — 연결표 작성 → 구현 순서 → 영향 범위·검토 체크리스트 |
 | [handstack-screen-development](skills/handstack-screen-development/SKILL.md) | 화면 HTML/JS, `syn-datafield`·`belongID` 바인딩, AUIGrid, 팝업, 셸 버튼 |
-| [handstack-transaction-contracts](skills/handstack-transaction-contracts/SKILL.md) | `.txn` 거래 + `.dbc` SQL 계약, Flag 저장, 다중 seq, 계층형·순차 거래 |
+| [handstack-transaction-contracts](skills/handstack-transaction-contracts/SKILL.md) | `.txn` 거래 계약, 화면–거래–SQL 연결, 다중 seq, 계층형·순차 거래 |
+| [handstack-dbclient-contracts](skills/handstack-dbclient-contracts/SKILL.md) | `.dbc` SQL 계약, Flag 저장, 동적 SQL, `Exception` 결과, SQL 트랜잭션 |
 | [handstack-function-contracts](skills/handstack-function-contracts/SKILL.md) | `.fnc` 서버 함수(C#·Node.js·Python), Exception 출력, featureSQL |
 | [handstack-external-contracts](skills/handstack-external-contracts/SKILL.md) | command(`.bas`)·graphclient(`.cyp`)·repository(`.rpo`)와 파일 첨부 |
 | [handstack-prompt-contracts](skills/handstack-prompt-contracts/SKILL.md) | prompter(`.pmt`) 프롬프트, Jev·Ollama 판단 계약, LLM 설정 경계 |
@@ -57,6 +58,7 @@ HandStack(syn.js 화면 + transact/dbclient 계약 기반 업무 앱) 프로젝�
 ```
 
 - 같은 이름의 스킬이 다른 내용이면 **아무것도 덮어쓰지 않고 중단**한다(`-Update`를 주면 `.claude/skills-backup/<시각>/`, `.agents/skills-backup/<시각>/`에 백업 후 교체).
+- `handstack-transaction-contracts`와 `handstack-dbclient-contracts`는 함께 설치한다. 거래 스킬이 `.dbc` 작성을 SQL 스킬에 맡긴다.
 - 개인(User)과 프로젝트(Project) 범위에 중복 설치하면 같은 이름이 여러 위치에서 발견되므로 한쪽만 쓴다.
 - 이 설치기는 MCP 연결·키·권한 설정을 변경하지 않는다. `handstack-docs` MCP를 쓰려면 각 도구에 따로 등록한다(예: Codex `config.toml`의 `[mcp_servers.handstack-docs] url = "https://handstack.kr/mcp"`, Claude Code `claude mcp add --transport http handstack-docs https://handstack.kr/mcp`).
 

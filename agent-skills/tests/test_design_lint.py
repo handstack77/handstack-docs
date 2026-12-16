@@ -28,7 +28,7 @@ class LintTest(unittest.TestCase):
         self.assertEqual(codes(GOOD), set())
 
     def test_forbidden_icon_fonts_and_missing_classes(self):
-        html = GOOD.replace('class="f:18 ti ti-x"', 'class="fa fa-times mr-2"')
+        html = GOOD.replace('class="f:18 ti ti-x"', 'class="fa fa-times font-weight-bold"')
         c = codes(html)
         self.assertIn(("ERROR", "icon-font"), c)
         self.assertIn(("ERROR", "missing-class"), c)
@@ -62,6 +62,18 @@ class LintTest(unittest.TestCase):
         self.assertNotIn(("WARN", "container"), codes(html, disabled=["container"]))
         self.assertNotIn(("WARN", "skeleton"), codes("<form syn-datafield='x'><script src='/syn.loader.js'></script>", "RPT010.html"))
         self.assertIn(("WARN", "skeleton"), codes("<form syn-datafield='x'><script src='/syn.loader.js'></script>", "ABC010.html"))
+
+    def test_framework_base_css_classes_are_not_missing(self):
+        html = GOOD.replace('class="f:18 ti ti-x"', 'class="f:18 ti ti-x mr-2 pl-0 ml-10 border-t border-dashed align-content-baseline datagrid-item"')
+        self.assertNotEqual(html, GOOD)
+        self.assertNotIn(("ERROR", "missing-class"), codes(html))
+        self.assertIn(("ERROR", "missing-class"), codes(GOOD.replace('class="f:18 ti ti-x"', 'class="f:18 ti ti-x ml-15"')))
+
+    def test_favicon_is_not_cdn_and_popup_skeleton_is_allowed(self):
+        self.assertNotIn(("WARN", "cdn"), codes(GOOD + '<link rel="icon" href="https://example.com/favicon.ico">'))
+        self.assertIn(("WARN", "cdn"), codes(GOOD + '<link rel="stylesheet" href="https://example.com/a.css">'))
+        popup = "<form syn-datafield='x'><div class='page container-fluid'></div></form><script src='/syn.loader.js'></script>"
+        self.assertNotIn(("WARN", "skeleton"), codes(popup, "ABC011.html"))
 
     def test_cli_exit_codes(self):
         with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):

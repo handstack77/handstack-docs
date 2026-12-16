@@ -5,7 +5,7 @@ description: 역할별로 HandStack 스킬을 쓰는 순서와 복사해 쓰는 
 
 # HandStack 스킬로 AI 에이전트와 개발하기
 
-스킬 15개를 **어떤 순서로, 누가, 어떻게** 쓰면 되는지 안내하는 문서 모음입니다. 스킬 자체의 규칙은 `skills/*/SKILL.md`에 있고, 여기는 처음 시작하는 사람을 위한 사용법과 예시입니다.
+스킬 16개를 **어떤 순서로, 누가, 어떻게** 쓰면 되는지 안내하는 문서 모음입니다. 스킬 자체의 규칙은 `skills/*/SKILL.md`에 있고, 여기는 처음 시작하는 사람을 위한 사용법과 예시입니다.
 
 스킬 원본과 설치기(`Install-Skills.ps1`)는 [handstack-developer-skills.zip](pathname:///agent-skills/handstack-developer-skills.zip)으로 내려받거나 [handstack-docs 저장소의 agent-skills 폴더](https://github.com/handstack77/handstack-docs/tree/master/agent-skills)에서 받을 수 있습니다. 스킬이 인용하는 HandStack 문서를 에이전트가 직접 읽게 하려면 [문서 MCP 서버를 연결](/docs/guides/에이전트에-문서-연결하기)하세요.
 
@@ -18,7 +18,7 @@ description: 역할별로 HandStack 스킬을 쓰는 순서와 복사해 쓰는 
 | 기능을 요청하는 **업무 담당자** | [업무 담당자 가이드](업무-담당자-가이드.md) | `intent.md` 쓰기, 규칙 확정, 명세 검토, 인수 시나리오, 변경 요청·장애 신고 양식 |
 | 전체 그림이 궁금한 사람 | [개발 흐름 개요](개발-흐름-개요.md) | 단계·산출물·스킬·사람의 관문 지도, 도입 순서 |
 | 프롬프트를 바로 복사해 쓰고 싶은 사람 | [프롬프트 쿡북](프롬프트-쿡북.md) | 상황별 요청 문장 |
-| 스킬을 설치하고 어떤 스킬이 있는지 보려는 사람 | [스킬 목록과 설치](스킬-목록.md) | 스킬 15개의 용도, 설치 명령, 호출 예시 |
+| 스킬을 설치하고 어떤 스킬이 있는지 보려는 사람 | [스킬 목록과 설치](스킬-목록.md) | 스킬 16개의 용도, 설치 명령, 호출 예시 |
 | 점검 스크립트를 쓰려는 사람 | [점검 도구](점검-도구.md) | `hs_inspect.py`, `design_lint.py`, `pipeline_lint.py` 사용법과 한계 |
 
 ## 한 장 요약

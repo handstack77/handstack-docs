@@ -20,7 +20,8 @@ SQL만으로 끝나지 않는 업무(외부 API, 파일, 계산, 여러 DB 조�
 
 계약 형식(header·command·param), 언어별 진입점(C# 클래스·메서드 이름, Node 4인자, Python 클래스), `Exception` 출력, featureSQL은 사이트 문서 `reference/api/modules/function`의 "단일 파일 계약 (.fnc)" 절이 대표다. 이 스킬은 작업 순서와 함정만 둔다. 반드시 지킬 것:
 
-- 진입점 이름은 header의 `<project>`/`<transaction>`과 `command id`로 정해진다. 다른 클래스·메서드를 쓰려면 `entryType`과 `entryMethod`를 **둘 다** 채운다.
+- 모든 언어에서 함수 이름은 `command id`다. C#의 클래스는 header의 `<project>`/`<transaction>`으로 정해지며 바꾸려면 `entryType`과 `entryMethod`를 **둘 다** 채운다. Node(`module.exports` 키)와 Python(`class {TransactionID}`)은 두 값을 쓰지 않는다.
+- 선언한 `<param>`은 거래 입력에 모두 있어야 한다(없으면 `ParameterMap - …에 대한 매핑 정보 필요`).
 - 오래된 Node 함수의 4번째 인자 `isTransaction`은 실제로는 `dataContext`다.
 - `isHttpContext`가 `true`이면 클래스에 `HttpContext`를 받는 생성자가 있어야 한다.
 
@@ -29,11 +30,12 @@ SQL만으로 끝나지 않는 업무(외부 API, 파일, 계산, 여러 DB 조�
 - **입력**: `<param id type length value required>`로 선언한 이름이 호출 화면의 필드 이름(보통 `@` 없음)이다(`required`는 메타데이터일 뿐 실행 시 강제되지 않는다). 값 접근은 C# `dynamicParameters.Value("Name").ToStringSafe()`, Node `$array.getValue(parameters, 'Name')`. 필수값은 함수 안에서 검증한다.
 - **출력**: 결과 테이블 **순서와 개수**가 화면 `outputs`와 같아야 한다. `Exception` 테이블을 먼저 내보내는 서비스는 빈 결과·정상·실패 모두에서 같은 구조를 유지한다(문서 `reference/api/modules/function`의 "Exception 출력").
 - **오류 처리**: 업무 오류는 Exception 테이블로, 시스템 오류는 로그 + Exception(`Error`/`Level`/`Message`/`TypeMember`). 응답에 토큰·연결 문자열·전체 개인정보를 싣지 않는다. Node는 `callback`을 **정확히 한 번** 호출한다(누락하면 요청이 멈추고, 두 번 호출하면 중복 응답).
-- **외부 접근**: HTTP/파일/프로세스 호출은 서버 권한으로 실행된다. 대상 URL·키는 설정(`functionHeader.Configuration` 등)에서 읽고 코드에 넣지 않는다. 타임아웃을 지정한다.
-- **DB 접근**: 함수 안에서 SQL이 필요하면 `<featureSQL>`(MyBatis형 `select/insert/update` id)을 선언하고 Node `syn.$s.executeQuery(moduleID, 'L01', params, cb)`로 호출한다. 단순 CRUD는 함수가 아니라 `.dbc` 서비스가 맞다.
+- **외부 접근**: HTTP/파일/프로세스 호출은 서버 권한으로 실행된다. 대상 URL·키는 코드에 넣지 않는다. `functionHeader.Configuration`(C#)과 `syn.getModuleLibrary(…).config`(Node)는 폴더형 `featureMeta.json`의 Header이며 단일 파일 계약에는 없다. 타임아웃을 지정한다.
+- **DB 접근**: 단순 CRUD는 `.dbc` 서비스다. Node 함수에서 기존 거래를 실행할 때는 `syn.$w.transactionDirect(…)`를 쓰고 그 콜백에서 응답을 확인한 뒤 함수의 `callback`을 호출한다. 함수 전용 SQL은 `featureSQL`에 `select/insert/update` id로 선언하고 `syn.$s.executeQuery(moduleID, 'L01', params, cb)`로 호출한다. 치환은 `#{이름}`을 쓴다. `${이름}`은 원문이 그대로 삽입되므로 입력값에 쓰지 않으며 `@이름`은 치환되지 않는다.
+- 단일 파일(`.fnc`) JavaScript 함수는 현재 서버 소스의 모듈 초기화가 폴더형 파일(`featureMeta.json`, `featureSQL.xml`)을 전제하므로 `moduleEventLog`, `getModuleLibrary`, `executeQuery`가 동작하지 않을 수 있다. 필요하면 폴더형으로 작성하고 실행 로그로 확인한다.
 - C# 샘플의 `using DataSet result = new …; return result;`처럼 반환 객체를 해제하는 코드를 복사하지 않는다. 반환 뒤 해제된 객체에 의존하는지 실제 호출 결과로 확인한다.
 - 비활성 코드, 복사된 namespace, 사용하지 않는 `using`을 새 함수의 관례로 따라 하지 않는다.
-- C# script에 `//`, `/* */` 주석을 새로 추가하지 않는다(저장소 `CLAUDE.md` "변경 규칙", 문서 `information/resource/HandStack-C#-작성-지침`). 수정하는 함수에 기존 `//` 주석이 있으면 함께 지운다.
+- C# script 주석은 대상 저장소의 `AGENTS.md`/`CLAUDE.md`를 따른다. HandStack 저장소와 그 규칙을 쓰는 프로젝트는 새 `//`, `/* */` 주석을 넣지 않고 수정하는 코드 주변의 기존 주석을 함께 지운다(문서 `information/resource/HandStack-CSharp-작성-지침`). 지침이 없으면 새 주석을 넣지 않되 요청 범위 밖의 기존 주석은 지우지 않는다.
 
 ## 검증과 반영
 

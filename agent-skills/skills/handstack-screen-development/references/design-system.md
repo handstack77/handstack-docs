@@ -69,11 +69,11 @@ HandStack 저장소의 화면 지침(`DESIGN.md`)을 요약한 것이다. **프�
 - 색은 Tabler 변수·유틸리티(`bg-*`, `text-*`, `border-*`)만. HEX와 인라인 색 금지(다크 모드가 깨진다). `bg-blue`에는 `text-white`가 아니라 `text-blue-fg`.
 - 상태 색은 전 화면 공통: 완료/승인 green, 진행 blue, 대기 yellow, 취소/반려/실패 red, 마감/비활성 secondary. 상태코드→색 클래스 매핑 함수를 JS에 한 곳 두고 그리드 렌더러에서 적용한다. 색만으로 의미를 전달하지 않는다(텍스트/아이콘/부호 병기).
 - 본문 14px. 크기는 Master CSS `f:12/14/16/20/24`(Tabler `fs-*`와 한 화면 안에서 섞지 않음). 제목 계층은 `h2.page-title` → `h3.card-title`.
-- 간격 스케일 0~6, 논리 방향 `ms/me/ps/pe`만(`ml-/mr-/pl-/pr-`는 Bootstrap 5에 없음). 폼 행 `mb-2`/`mb-3`, 카드 사이 `mt-2`, 조밀 본문 `card-body p-2`.
+- 간격은 Tabler 0~6, 신규 화면은 논리 방향 `ms/me/ps/pe`. `ml/mr/pl/pr-0~10`, `border-t/r/dashed/dotted`, `align-content-baseline`은 프레임워크 `base.css`가 정의하므로 기존 화면에서는 오류가 아니다. 값 체계가 달라 `mr-4`(1rem)를 `me-4`(1.5rem)로 단순 치환하지 않는다. 폼 행 `mb-2`/`mb-3`, 카드 사이 `mt-2`, 조밀 본문 `card-body p-2`.
 
 ## 6. 존재하지 않는 클래스와 알려진 함정
 
-번들 CSS에서 확인된 **없는 클래스**: `alert-title`(→`alert-heading`), `border-dashed`, `border-dotted`, `border-r`, `border-t`, `ml-*`, `mr-*`, `pl-*`, `pr-*`(→`ms/me/ps/pe` 또는 Master CSS 콜론), `tracking-tight/wide`, `btn-xs`, `btn-xl`, `progress-lg`, `progress-steps`, `font-weight-*`(→`fw-*`), `align-content-baseline`, `datagrid-content`/`datagrid-item`, `icon-sm/icon-lg`(웹폰트에는 무효), `badge-blink`(금지). 없는 아이콘 예 `ti-organization` → `ti-sitemap`. `accept` 속성은 `.gif,.jpg`(쉼표+점) 형식.
+번들 CSS와 `base.css`에 **없는 클래스**: `alert-title`(→`alert-heading`), `ml-15`처럼 범위(0~10) 밖의 `ml/mr/pl/pr-*`, `tracking-tight/wide`, `btn-xs`, `btn-xl`, `progress-lg`, `progress-steps`, `font-weight-*`(→`fw-*`), `icon-sm/icon-lg`(웹폰트에는 무효), `badge-blink`(금지). 없는 아이콘 예 `ti-organization` → `ti-sitemap`. `accept` 속성은 `.gif,.jpg`(쉼표+점) 형식.
 
 기존 화면에 이런 클래스가 남아 있어도 신규 화면에 따라 쓰지 않는다. 기존 화면은 수정하는 범위에서만 고친다.
 

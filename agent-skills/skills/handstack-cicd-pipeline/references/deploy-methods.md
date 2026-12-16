@@ -23,7 +23,8 @@
 6. 서비스를 시작하고 8단계 확인(헬스체크, 대표 거래).
 
 주의:
-- **미러링 범위**: 모듈 전용 폴더(`modules/{모듈}/Contracts`, `modules/{모듈}/wwwroot`)는 미러링(`/MIR`)해도 되지만, 여러 모듈이 같이 쓰는 `HANDSTACK_HOME/contracts`는 `/E`(추가 복사)만 쓴다. 한 모듈의 `/MIR`이 다른 모듈의 계약을 지운다. **[읽기]** 실제 업무 프로젝트의 복사 스크립트에서 공유 `contracts`를 `/mir`로 동기화하는 사례가 있다.
+- **미러링 범위**: 모듈 전용 폴더(`modules/{모듈}/Contracts`, `modules/{모듈}/wwwroot`)는 미러링(`/MIR`)해도 되지만, 홈 전체·`modules` 루트·여러 모듈이 같이 쓰는 `HANDSTACK_HOME/contracts`는 `/E`(추가 복사)만 쓴다. 한 모듈의 `/MIR`이나 `rsync --delete`가 다른 모듈의 파일을 지운다. **[읽기]** 실제 업무 프로젝트의 복사 스크립트에서 이런 사례가 있다.
+- **공유 `contracts`는 배포 원본이 아니다**: `IsModulePurgeContract`가 `true`면 호스트 시작 때 비워지고 모듈 `Contracts`가 다시 복사된다. 계약은 `modules/{모듈}/Contracts`에 반영한다. **[소스 확인]**
 - 복사 후 서버가 계약을 다시 읽는지(파일 감시, `refresh`, 재시작)를 확인한다.
 - 환경 설정 덮어쓰기는 **대상 환경과 같은 이름의 파일**만 사용한다. 개발 설정 파일을 복사하는 운영 잡은 의도된 것인지 확인한다.
 - 빌드 서버와 실행 서버가 같으면 빌드 중 실행 폴더가 바뀐다. 분리하거나 5단계 격리 스모크를 거친 산출물만 복사한다.
@@ -46,13 +47,13 @@
 
 ## 3. Docker (ack 이미지)
 
-`1.WebHost/ack/Dockerfile`은 빌드 단계에서 `ack`, CLI, 기본 모듈 6개(`dbclient`, `function`, `logger`, `repository`, `transact`, `wwwroot`), `contracts`, `assemblies`를 시드에 만들고, `docker-entrypoint.sh`가 시작할 때 시드를 `HANDSTACK_HOME`(`/handstack`)으로 복사한 뒤 `dotnet ack.dll`을 실행한다. **[소스 확인]**
+`1.WebHost/ack/Dockerfile`은 빌드 단계에서 `ack`, CLI, 기본 모듈, `contracts`, `assemblies`를 시드에 만들고, `docker-entrypoint.sh`가 시작할 때 시드를 `HANDSTACK_HOME`(`/handstack`)으로 복사한 뒤 `dotnet ack.dll`을 실행한다. 이미지에 든 모듈 목록은 버전마다 바뀌므로 대상 버전의 Dockerfile에서 확인한다. **[소스 확인]**
 
 핵심 주의:
 - **시드 복사는 대상 폴더가 비어 있을 때만** 일어난다(`app`, `modules`, `contracts`, `assemblies`, `node_modules` 각각). 이미 채워진 볼륨에는 새 이미지의 `ack`/모듈/계약이 복사되지 않으므로 **이미지 교체만으로 앱이 업데이트되지 않는다.** 볼륨 내용을 명시적으로 교체하거나, 새 볼륨을 쓰거나, `updater`/폴더 반영 방식을 병행하는 정책을 정한다.
-- `graphclient`, `command`, `prompter`, `forwarder`는 이미지에 없다. 쓰려면 이미지를 고치거나 홈의 `modules/`에 직접 넣는다.
-- `1.WebHost/ack/docker-compose.yml`은 홈 전체를 `/handstack` 한 곳에 마운트한다(`HANDSTACK_HOME_HOST` 필수, `ACK_ENVIRONMENT=P`, 포트 8421). 개별 볼륨(`contracts`, `log`, `modules`, `sqlite`, `storage`)을 따로 마운트하는 구성은 저장소 루트의 구형 `docker-compose.yml` 것이다.
-- 저장소 루트의 `Dockerfile`은 `aspnet:8.0`을 쓰고 `releases/latest` ZIP을 내려받는 구형 구성이다. 대상 프레임워크(net10.0)와 맞지 않고 버전이 고정되지 않아 재현되지 않는다. 새 배포에는 `1.WebHost/ack/Dockerfile` 계열을 쓰거나, 업무 모듈용 Dockerfile을 만든다면 기반 이미지를 대상 TargetFramework와 맞추고 버전을 고정한다(`pipeline_lint.py`의 `docker-base`, `docker-unpinned`).
+- 필요한 모듈이 이미지에 없으면 이미지를 고치거나 홈의 `modules/`에 직접 넣는다.
+- `1.WebHost/ack/docker-compose.yml`은 홈 전체를 `/handstack` 한 곳에 마운트한다(`HANDSTACK_HOME_HOST` 필수, `ACK_ENVIRONMENT=P`, 포트 8421). 저장소 루트의 compose는 구성이 다르므로 어떤 파일을 쓰는지와 `contracts`·`modules` 마운트 여부를 읽고 판단한다.
+- 저장소 루트의 `Dockerfile`은 릴리즈 ZIP을 내려받는 별도 구성이다. 기반 이미지 버전이 대상 TargetFramework와 맞는지, 내려받는 버전(`HANDSTACK_VERSION`)이 고정돼 있는지 확인한다. 업무 모듈용 Dockerfile을 만들 때도 같다(`pipeline_lint.py`의 `docker-base`, `docker-unpinned`).
 - 비밀은 `--env-file`/오케스트레이터 비밀로 주입하고 이미지에 굽지 않는다. 컨테이너 로그: `docker logs --tail 300 -f <이름>`.
 
 ## 4. 방식 간 비교와 선택

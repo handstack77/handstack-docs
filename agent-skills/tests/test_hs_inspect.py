@@ -148,7 +148,7 @@ class TraceTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             make_tree(Path(tmp), js=js, dbc=dbc)
             c = codes(run(Path(tmp)))
-            self.assertIn(("ERROR", "OUTPUT_TARGET"), c)
+            self.assertIn(("WARN", "OUTPUT_TARGET"), c)
             self.assertIn(("ERROR", "NO_STATEMENT"), c)
 
     def test_explicit_contract_counts_must_match(self):
@@ -246,6 +246,94 @@ class WorkflowTest(unittest.TestCase):
             self.assertTrue(any("ghost" in f["message"] for f in by_code["WORKFLOW_SOURCE_STEP"]))
             self.assertTrue(any("Bogus" in f["message"] for f in by_code["WORKFLOW_ASSERT"]))
             self.assertTrue(any("GW02" in f["message"] for f in by_code["WORKFLOW_EMPTY"]))
+
+
+def trace(**files):
+    with tempfile.TemporaryDirectory() as tmp:
+        make_tree(Path(tmp), **files)
+        return run(Path(tmp))
+
+
+class RealWorldFormTest(unittest.TestCase):
+    def test_json_style_quoted_keys(self):
+        html = (HTML.replace("""syn-options="{belongID: ['LD01']}\"""", """syn-options='{"belongID": "LD01"}'""")
+                .replace("""syn-options="{dataSourceID: 'Exception', storeType: 'Form', columns: [{data: 'Error', dataType: 'string'}]}\"""",
+                         """syn-options='{"dataSourceID": "Exception", "storeType": "Form", "columns": [{"data": "Error", "dataType": "string"}]}'"""))
+        self.assertNotEqual(html, HTML)
+        res = trace(html=html)
+        self.assertIn("Name", res["transactions"]["LD01"]["inputs"][0]["fields"])
+        self.assertNotIn(("ERROR", "OUTPUT_TARGET"), codes(res))
+
+    def test_server_side_parameters_are_not_screen_fields(self):
+        dbc = DBC.replace('<param id="@Missing" type="String" length="10" value="NULL" />',
+                          '<param id=":Name" type="String" length="10" value="NULL" />'
+                          '<param id=":O_RESULT" type="RefCursor" direction="Output" value="NULL" />'
+                          '<param id="@OwnerNo" type="String" length="10" source="$CompanyNo" value="NULL" />'
+                          '<param id="@UseYN" type="String" length="1" value="Y" />')
+        self.assertNotIn(("INFO", "PARAM_NOT_SENT"), codes(trace(dbc=dbc)))
+
+    def test_commented_action_is_ignored(self):
+        js = JS.replace("remove() { syn.$w.transactionAction('DD99'); }",
+                        "remove() { /* syn.$w.transactionAction('DD99'); */\n // syn.$w.transactionAction('DD98');\n }")
+        self.assertNotIn(("WARN", "ACTION_UNDEFINED"), codes(trace(js=js)))
+
+    def test_function_feature_meta_contract(self):
+        txn = TXN.replace('"ServiceID": "LD01", "CommandType": "D"', '"ServiceID": "LD01", "CommandType": "F"')
+        meta = {"Header": {"ApplicationID": "HDS", "ProjectID": "ABC", "TransactionID": "ABC010"},
+                "Commands": [{"ID": "LD01", "Seq": 0, "Params": []}]}
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            make_tree(root, txn=txn)
+            folder = root / "modx" / "Contracts" / "function" / "HDS" / "ABC" / "ABC010"
+            folder.mkdir(parents=True)
+            (folder / "featureMeta.json").write_text(json.dumps(meta), encoding="utf-8")
+            self.assertNotIn("NO_STATEMENT", {code for _, code in codes(run(root))})
+
+    def test_commands_root_without_mapper(self):
+        dbc = DBC[DBC.index("<commands>"):DBC.index("</mapper>")]
+        self.assertNotIn(("ERROR", "NO_STATEMENT"), codes(trace(dbc=dbc)))
+
+    def test_missing_grid_output_is_error(self):
+        js = JS.replace("type: 'Grid', dataFieldID: 'DataList'", "type: 'Grid', dataFieldID: 'Nowhere'")
+        self.assertNotEqual(js, JS)
+        self.assertIn(("ERROR", "OUTPUT_TARGET"), codes(trace(js=js)))
+
+    def test_generated_period_and_codepicker_fields(self):
+        html = HTML.replace('<button type="button" id="btnSearch"',
+                            '<syn_dateperiodpicker id="dtpPeriod" syn-options="{startDataFieldID: \'FromDate\', endDataFieldID: \'ToDate\', belongID: \'LD01\'}"></syn_dateperiodpicker>\n'
+                            '  <syn_codepicker id="chpOwner" syn-datafield="OwnerID" syn-options="{belongID: \'LD01\', textDataFieldID: \'OwnerName\', textBelongID: [\'LD01\']}"></syn_codepicker>\n'
+                            '  <button type="button" id="btnSearch"')
+        fields = trace(html=html)["transactions"]["LD01"]["inputs"][0]["fields"]
+        for name in ("FromDate", "ToDate", "OwnerID", "OwnerName"):
+            self.assertIn(name, fields)
+
+    def test_direct_call_and_accessor_only_definitions(self):
+        js = (JS.replace("search() { syn.$w.transactionAction('LD01'); },",
+                         "search() { var d = { transactionID: 'ABC010', functionID: 'LD01', inputObjects: [] }; syn.$w.transactionDirect(d, function () { }); },")
+              .replace("transaction: {", "transaction: {\n        VV01: { inputs: [], outputs: [] },", 1)
+              .replace("remove() { syn.$w.transactionAction('DD99'); }", "remove() { syn.$w.setterValue('VV01', 'inputs', {}); }"))
+        html = HTML.replace("belongID: ['LD01']", "belongID: ['MD01']").replace("['LD01', 'MD01']", "['MD01']")
+        found = codes(trace(js=js, html=html))
+        self.assertNotIn(("WARN", "NO_INPUT_FIELDS"), found)
+        self.assertNotIn(("ERROR", "NO_SERVICE"), found)
+        self.assertIn(("INFO", "NO_SERVICE"), found)
+
+    def test_addition_outputs_count_as_one_response(self):
+        txn = TXN.replace('"ServiceID": "LD01", "CommandType": "D", "ReturnType": "Json", "Inputs": [],',
+                          '"ServiceID": "LD01", "CommandType": "D", "ReturnType": "Json", "Inputs": [],'
+                          ' "Outputs": [{"Type":"Grid"},{"Type":"Addition"},{"Type":"Addition"}], "Ignored": [],')
+        with tempfile.TemporaryDirectory() as tmp:
+            make_tree(Path(tmp), txn=txn)
+            messages = [f["message"] for f in run(Path(tmp))["findings"] if f["code"] == "OUTPUT_COUNT" and "LD01" in f["message"]]
+        self.assertTrue(all("응답 2개" in message for message in messages), messages)
+
+    def test_extra_excluded_folder(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            make_tree(root)
+            make_tree(root / "copies", module="copy")
+            screens, _ = h.collect([root], ["copies"])
+            self.assertEqual(len([k for k in screens if k[2] == "ABC010"]), 1)
 
 
 class CliTest(unittest.TestCase):

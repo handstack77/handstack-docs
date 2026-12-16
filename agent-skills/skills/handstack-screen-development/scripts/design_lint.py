@@ -41,8 +41,8 @@ RULES = {
 }
 
 MISSING_CLASS = re.compile(
-    r"^(alert-title|border-dashed|border-dotted|border-r|border-t|ml-\d+|mr-\d+|pl-\d+|pr-\d+|tracking-(tight|wide)|btn-xs|btn-xl|"
-    r"progress-lg|progress-steps|font-weight-[a-z]+|align-content-baseline|datagrid-content|datagrid-item|icon-sm|icon-lg)$")
+    r"^(alert-title|(ml|mr|pl|pr)-(1[1-9]|[2-9]\d|\d{3,})|tracking-(tight|wide)|btn-xs|btn-xl|"
+    r"progress-lg|progress-steps|font-weight-[a-z]+|icon-sm|icon-lg)$")
 
 
 def line_of(text: str, pos: int) -> int:
@@ -102,7 +102,8 @@ def lint(text: str, path: str, disabled: set[str]) -> list[dict]:
     for m in re.finditer(r"<table\b", stripped, re.I):
         add("table-list", m.start())
     for m in re.finditer(r"""<(?:script|link)\b[^>]*(?:src|href)\s*=\s*["']((?:https?:)?//[^"']+)["']""", stripped, re.I):
-        add("cdn", m.start(), m.group(1)[:70])
+        if not re.search(r"""\brel\s*=\s*["'](?:shortcut )?icon["']""", stripped[m.start():stripped.find(">", m.start()) + 1], re.I):
+            add("cdn", m.start(), m.group(1)[:70])
     for m in re.finditer(r"""<(div|span)\b[^>]*\sonclick\s*=""", stripped, re.I):
         add("div-click", m.start(), m.group(1))
     for tag in set(re.findall(r"<(syn_[a-z0-9_]+)", stripped, re.I)):
@@ -112,7 +113,8 @@ def lint(text: str, path: str, disabled: set[str]) -> list[dict]:
     for dup in sorted({i for i in ids if ids.count(i) > 1}):
         add("id-duplicate", stripped.find(f'id="{dup}"'), dup)
     is_fragment = "<form" in stripped.lower() and "syn.loader" in text
-    if is_fragment and not Path(path).name.upper().startswith("RPT"):
+    is_popup = re.search(r"""class\s*=\s*["'](?=[^"']*(?<![\w-])page(?![\w-]))[^"']*\bcontainer-fluid\b""", stripped)
+    if is_fragment and not is_popup and not Path(path).name.upper().startswith("RPT"):
         need = ("page-wrapper", "page-body")
         if not all(n in stripped for n in need) or "container-fluid" not in stripped:
             add("skeleton", 0)

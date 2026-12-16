@@ -485,6 +485,7 @@ handstack-source-trace/
 | 버튼부터 SQL까지 흐름 읽기 | `handstack-source-trace` |
 | 화면 HTML·JS 수정 | `handstack-screen-development` |
 | 거래·SQL 입출력 수정 | `handstack-transaction-contracts` |
+| SQL 계약(`.dbc`)만 수정 | `handstack-dbclient-contracts` |
 | C#·JavaScript·Python 서버 함수 수정 | `handstack-function-contracts` |
 | 증상에서 첫 실패 지점 찾기 | `handstack-troubleshooting` |
 

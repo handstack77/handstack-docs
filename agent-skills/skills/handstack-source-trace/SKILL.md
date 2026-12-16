@@ -30,6 +30,7 @@ python <skill-dir>/scripts/hs_inspect.py --root <프로젝트 루트> --list    
 python <skill-dir>/scripts/hs_inspect.py --root <프로젝트 루트> --screen BOD010        # 연결표 + 불일치
 python <skill-dir>/scripts/hs_inspect.py --root <루트> --module <모듈폴더> --screen X --verbose
 python <skill-dir>/scripts/hs_inspect.py --root <루트> --screen X --json --fail-on ERROR
+python <skill-dir>/scripts/hs_inspect.py --root <루트> --exclude <복사본 폴더> --screen X
 ```
 
 출력의 표는 `서비스 | 입력(type:dataField=전송 필드) | 출력 순서 | 실행(.dbc#id seq) | callback`이다. 점검 코드의 의미와 오탐 판단은 [점검 코드 해설](references/finding-codes.md)을 읽는다. 결과는 정규식 기반 근사치이므로 ERROR도 소스를 직접 열어 확정한 뒤 보고한다.

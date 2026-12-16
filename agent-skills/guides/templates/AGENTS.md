@@ -36,4 +36,4 @@
 
 ## 건드리지 말 것
 - 운영 설정 파일, 비밀 파일, 생성물(`bin`, `obj`, `publish`), 외부 라이브러리 폴더
-- `publish.*`, `purgecontracts`, 인자 없는 `handstack stop`은 운영자 승인 후에만
+- `publish.*`, `purgecontracts`, `--pid`/`--port` 없는 `handstack stop`(`--all` 포함)은 운영자 승인 후에만

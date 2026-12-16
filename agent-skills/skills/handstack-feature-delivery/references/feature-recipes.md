@@ -1,6 +1,6 @@
 # 기능 유형별 구성
 
-각 유형에서 **만들어야 하는 조각**과 **기능 ID 예시**. 이름은 예시이며 프로젝트 규칙을 따른다. 세부 코드는 `handstack-screen-development`/`handstack-transaction-contracts`의 참조를 본다.
+각 유형에서 **만들어야 하는 조각**과 **기능 ID 예시**. 이름은 예시이며 프로젝트 규칙을 따른다. 세부 코드는 `handstack-screen-development`/`handstack-transaction-contracts`/`handstack-dbclient-contracts`의 참조를 본다.
 
 ## 1. 목록 조회 화면 (조회 조건 + 그리드)
 

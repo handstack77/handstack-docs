@@ -8,7 +8,7 @@
 LD01: { inputs: [{ type: 'Row', dataFieldID: 'MainForm' }], outputs: [{ type: 'Grid', dataFieldID: 'DataList' }] }
 ```
 
-- 조건 컨트롤: `belongID: ['LD01']`. `.txn`: `LD01`, `CommandType D`, `TransactionScope false`, `Inputs/Outputs` 비움.
+- 조건 컨트롤: `belongID: ['LD01']`. `.txn`: `LD01`, `CommandType D`, `TransactionScope false`, `Inputs/Outputs`는 이웃 계약의 방식(비움 또는 명시)을 따른다.
 - `.dbc`: 조건 파라미터 `value="NULL"` + `WHERE (@X = '' OR Col = @X)` 또는 `<if test="(X != '')">`. 대용량은 `TOP`/`OFFSET`/페이징 조건을 파라미터화한다.
 
 ## 2. 단건 조회 (G) + 폼 채우기
@@ -26,7 +26,7 @@ MD01: { inputs: [{ type: 'Row', dataFieldID: 'MainForm' }], outputs: [{ type: 'F
 ```
 
 - 폼에 `hidden Flag`(`C`/`U`) 컨트롤을 두고 `belongID: ['MD01']`. 신규 진입 시 `C`, 조회 후 `U`로 바꾼다.
-- `.dbc`: `<if test="(Flag == 'C')">INSERT …</if><if test="(Flag == 'U')">UPDATE …</if>` + 업무 오류가 가능하면 Exception 5컬럼 집합을 첫 출력으로.
+- `.dbc`: `<if test="(Flag == 'C')">INSERT …</if><if test="(Flag == 'U')">UPDATE …</if>` + 업무 오류가 가능하고 이웃 계약이 그 관례를 쓰면 Exception 5컬럼 집합을 첫 출력으로.
 - 서버에서 채번한 키를 화면에 돌려주려면 출력 Form에 키 컬럼을 포함하고 `belongID`와 무관하게 같은 `syn-datafield` 컨트롤을 둔다.
 
 ## 4. 그리드 일괄 저장 (List, C/U/D)
@@ -35,7 +35,7 @@ MD01: { inputs: [{ type: 'Row', dataFieldID: 'MainForm' }], outputs: [{ type: 'F
 MD01: { inputs: [{ type: 'List', dataFieldID: 'DataList' }], outputs: [] }
 ```
 
-- 열 8번째 belongID에 `MD01`, 수정 전 키 열(`BeforeXxx`)을 숨김으로 포함. `.dbc`는 `<if test="(Flag == 'C')">`/`'U'`/`'D'` 세 분기. `.txn`: `TransactionScope true`, `Inputs`는 비우거나 `List`/`ByPassing`.
+- 열 8번째 belongID에 `MD01`, 수정 전 키 열(`BeforeXxx`)을 숨김으로 포함. `.dbc`는 `<if test="(Flag == 'C')">`/`'U'`/`'D'` 세 분기. `.txn`: `TransactionScope true`, `Inputs`는 이웃 계약의 방식(비움 또는 `List`/`ByPassing` 명시)을 따른다.
 - 삭제를 행 `D` Flag로 처리할지 별도 `DD01`로 분리할지는 이웃 화면을 따른다(`softRemoveRowMode` 사용 여부 확인).
 - 서버에는 변경 행이 삭제(D) → 수정(U) → 추가(C) 순서로 도착한다. 입력 행이 0건이면 `DefaultEmpty` 한 줄이 가고 dbclient가 건너뛴다.
 

@@ -63,8 +63,9 @@
 | | `scripts/design_lint.py` | 도구 | |
 | handstack-transaction-contracts | `SKILL.md` | 유지 | |
 | | `references/txn-contract.md` | 이동(완료) | 항목 명세는 `reference/거래-계약-명세`로 옮기고, 이 파일은 작성 순서·함정·체크리스트로 줄임. 스킬의 `contractpack` 백업 서술을 소스 기준(`--options true`일 때만)으로 정정 |
-| | `references/dbc-sql.md` | 유지(소스 대조 요약) | 대표 문서(`reference/api/modules/dbclient`, `tutorial/dbclient-SQL계약/*`)와 소스(`QueryDataClient`, `DatabaseMapper`) 기준. 8절 동시성·원자성은 스킬 고유 |
 | | `references/patterns.md` | 병합 | `tutorial/dbclient-SQL계약/CRUD-계약-작성`, `tutorial/transact-거래계약/CRUD-거래-연결과-검증`과 대조 |
+| handstack-dbclient-contracts | `SKILL.md` | 유지 | `handstack-transaction-contracts`에서 분리(2026-12-17) |
+| | `references/dbc-sql.md` | 유지(소스 대조 요약) | 대표 문서(`reference/api/modules/dbclient`, `tutorial/dbclient-SQL계약/*`)와 소스(`QueryDataClient`, `DatabaseMapper`) 기준. 8절 동시성·원자성은 스킬 고유 |
 | handstack-function-contracts | `SKILL.md`, `references/function-patterns.md` | 이동(완료) | `.fnc` 형식·진입점 규칙·`featureSQL`·`Exception`은 `reference/api/modules/function`으로 옮김. `function-patterns.md`는 삭제하고 `SKILL.md`는 작업 순서·함정만 유지 |
 | handstack-external-contracts | `SKILL.md` | 이동(완료) | `.bas`/`.cyp`/`.rpo` 형식은 각 모듈 문서로 옮기고 `SKILL.md`는 허용 범위 점검과 함정만 유지 |
 | handstack-prompt-contracts | `SKILL.md` | 병합 | `reference/api/modules/prompter`. 판단 계약(`decision`) 검증 절차는 유지 |

@@ -26,7 +26,7 @@ description: HandStack 업무 모듈 프로젝트(.NET Razor Library + wwwroot �
 
 ## 새 기능을 메뉴까지 연결하는 순서
 
-1. 화면/계약 구현(`handstack-feature-delivery`) 후 **메뉴 파일을 실제로 확인**한다 — `wwwroot/{ModuleID}/menus.json`. 형식이 두 가지다(문서 `reference/api/menus.json-메뉴설정`): 평면 배열(`menuID/menuName/parentMenuID/menuType/functions/projectID/fileID/roles…`)과 IDE 템플릿의 데이터셋 래핑 형식(`GridData0/GridData1`, `MenuID/FolderYN/FnSearch…/DirectoryID/ItemID`). 파일이 쓰는 형식을 그대로 따르고 변환하지 않는다.
+1. 화면/계약 구현(`handstack-feature-delivery`) 후 **셸이 메뉴를 어디에서 읽는지 먼저 확인**한다. 셸 스크립트(`main.js` 등)가 거래로 메뉴·역할을 조회하면 대상은 DB의 메뉴·역할 메뉴 데이터이고, 데이터 변경이므로 승인 범위에서 처리한다. 파일을 읽으면 `wwwroot/{ModuleID}/menus.json`이다. 파일 형식은 두 가지다(문서 `reference/api/menus.json-메뉴설정`): 평면 배열(`menuID/menuName/parentMenuID/menuType/functions/projectID/fileID/roles…`)과 IDE 템플릿의 데이터셋 래핑 형식(`GridData0/GridData1`, `MenuID/FolderYN/FnSearch…/DirectoryID/ItemID`). 파일이 쓰는 형식을 그대로 따르고 변환하지 않는다.
 2. 항목 규칙: `menuID` 유일, 부모 연결과 깊이/정렬, 화면 경로 키(`projectID`+`fileID` 또는 `DirectoryID`+`ItemID`)가 `view/{App}/{Project}/{ID}.html`과 일치, 노출 역할(`roles`)과 기능 버튼(`functions`)이 화면의 `frameEvent('buttonCommand')` 분기와 짝.
 3. 메뉴 표시 권한과 서버 거래 인가(`.txn`의 `Authorize`/`Roles`/`AccessScreenID`)는 **별개**다. 둘 다 확인한다.
 4. 외부 모듈의 화면·거래를 쓰면 의존성을 문서화하고 계약을 복제하지 않는다.
@@ -43,8 +43,8 @@ description: HandStack 업무 모듈 프로젝트(.NET Razor Library + wwwroot �
 
 ## 빌드·배포 부작용
 
-- 모듈 csproj는 보통 `OutputType=Library`, `wwwroot/**`·`Contracts/**`·`module.json`을 출력으로 복사하고 `Contracts/function/**`를 `Compile`에서 제외한다. PostBuild가 환경 변수가 가리키는 런타임 폴더를 **삭제 후 다시 복사**하는 구조가 흔하다. 빌드 한 번이 실행 환경을 바꾼다.
-- 따라서 검증 목적으로 원본 저장소를 빌드하기 전에 csproj의 PreBuild/PostBuild와 해당 환경 변수의 실제 값을 확인한다. 필요하면 출력 경로를 격리한 위치로 돌리고 resolved path를 출력해 확인한다. 주석 처리된 과거 배포 블록과 활성 Target을 구분한다.
+- 모듈 csproj는 보통 `OutputType=Library`, `wwwroot/**`·`Contracts/**`·`module.json`을 출력으로 복사하고 `Contracts/function/**`를 `Compile`에서 제외한다. PostBuild가 환경 변수가 가리키는 런타임 폴더를 **삭제 후 다시 복사**하는 구조가 흔하다. 변수 이름은 프로젝트마다 다르고, 빌드 전에 실행 중인 호스트를 종료하는 프로젝트도 있다. 빌드 한 번이 실행 환경을 바꾼다.
+- 따라서 검증 목적으로 원본 저장소를 빌드하기 전에 csproj의 PreBuild/PostBuild와 해당 환경 변수의 실제 값을 확인한다. 격리하려면 삭제·복사 대상에 쓰인 속성을 모두 `-p:<속성>=<임시 경로>`로 재정의하고 resolved path를 출력해 확인한다(`OutputPath`만 바꾸면 대상은 그대로다). 주석 처리된 과거 배포 블록과 활성 Target을 구분한다.
 - 정적 자산·계약만 바꾸는 작업은 빌드가 필요 없을 수 있다. 빌드 성공은 계약 복사·캐시 갱신·DB 접속 성공을 증명하지 않는다.
 - 계약 반영: 파일 감시(`IsContractFileWatching`)가 꺼져 있으면 `refresh` API/재시작이 필요하다. 운영 상태를 바꾸는 동작이므로 대상 환경과 요청 범위 안에서만 수행한다.
 

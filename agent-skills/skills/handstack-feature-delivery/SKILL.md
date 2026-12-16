@@ -7,7 +7,7 @@ description: HandStack 프로젝트에서 새 업무 기능(조회·등록·수�
 
 HandStack 기능은 **화면(HTML/JS) – 거래(.txn) – SQL/함수(.dbc/.fnc) – 메뉴**가 이름으로 이어진 한 덩어리다. 파일 하나만 고치면 다른 층이 조용히 깨진다. 그래서 구현 전에 **연결표(Contract Table)** 를 먼저 쓰고, 그 표를 기준으로 각 층을 같은 변경 단위로 수정한 뒤, 같은 표로 검증한다.
 
-관련 스킬: 규칙·동시성·테스트 도출 `handstack-rules-and-verification` · 화면 `handstack-screen-development` · 거래/SQL `handstack-transaction-contracts` · 서버 오케스트레이션 `handstack-workflow-contracts` · 함수 `handstack-function-contracts` · 외부 연동 `handstack-external-contracts` · 프롬프트 `handstack-prompt-contracts` · 파일 기반 앱 API 서버 `handstack-apibridge-server` · 메뉴/모듈/C# 모듈 `handstack-module-development` · 서버 실행 `handstack-host-operations` · 빌드·배포 파이프라인 `handstack-cicd-pipeline` · 추적 `handstack-source-trace` · 장애 `handstack-troubleshooting`.
+관련 스킬: 규칙·동시성·테스트 도출 `handstack-rules-and-verification` · 화면 `handstack-screen-development` · 거래 `handstack-transaction-contracts` · SQL `handstack-dbclient-contracts` · 서버 오케스트레이션 `handstack-workflow-contracts` · 함수 `handstack-function-contracts` · 외부 연동 `handstack-external-contracts` · 프롬프트 `handstack-prompt-contracts` · 파일 기반 앱 API 서버 `handstack-apibridge-server` · 메뉴/모듈/C# 모듈 `handstack-module-development` · 서버 실행 `handstack-host-operations` · 빌드·배포 파이프라인 `handstack-cicd-pipeline` · 추적 `handstack-source-trace` · 장애 `handstack-troubleshooting`.
 
 ## 1단계 — 이해와 규약 수집 (코드 작성 전)
 
@@ -26,17 +26,17 @@ HandStack 기능은 **화면(HTML/JS) – 거래(.txn) – SQL/함수(.dbc/.fnc)
 | 서비스ID | 호출 이벤트 | 입력(type:dataFieldID → 전송 필드, belongID) | SQL/함수(파일#id seq) | 파라미터 | 결과 집합 순서 → 화면 출력 | Authorize/Roles/AccessScreenID | TransactionScope |
 |---|---|---|---|---|---|---|---|
 
-작성 규칙: 연결표에 **근거 규칙 ID** 열을 더해 업무 규칙과 서비스를 연결하면 변경 영향 추적이 쉽다(규칙이 있는 기능에 한해). 서비스 ID는 이웃 기능과 같은 규칙(`L`조회 `G`단건 `M`저장 `D`삭제 `I`입력 + `D`/`F` + 두 자리 순번). 저장은 `Flag`(C/U/D) 분기 하나로 모을지 서비스를 나눌지 이웃을 따른다. 결과 집합 순서와 `Exception` 출력 위치를 이 단계에서 정한다.
+작성 규칙: 연결표에 **근거 규칙 ID** 열을 더해 업무 규칙과 서비스를 연결하면 변경 영향 추적이 쉽다(규칙이 있는 기능에 한해). 서비스 ID는 이웃 기능과 같은 규칙(`L`조회 `G`단건 `M`저장 `D`삭제 `I`입력 `U`수정 + `D`/`F` + 두 자리 순번). 저장은 `Flag`(C/U/D) 분기 하나로 모을지 서비스를 나눌지 이웃을 따른다. 결과 집합 순서와 `Exception` 출력 위치를 이 단계에서 정한다.
 
 ## 3단계 — 구현 순서 (안쪽에서 바깥으로)
 
 계약이 입출력 순서를 정하고 화면이 그 계약을 소비하므로 계약부터 만든다.
 
-1. **SQL/함수**: `.dbc`(또는 `.fnc`)를 연결표대로 작성 — `handstack-transaction-contracts`/`handstack-function-contracts`.
+1. **SQL/함수**: `.dbc`(또는 `.fnc`)를 연결표대로 작성 — `handstack-dbclient-contracts`/`handstack-function-contracts`.
 2. **거래**: `.txn` 서비스 추가 — `CommandType`, `TransactionScope`, 접근 제어(`AccessScreenID`는 호출 화면 포함).
 3. **화면 JS**: `transaction`(inputs/outputs 순서), `hook`, `event`, `method` — `handstack-screen-development`.
 4. **화면 HTML**: 컨트롤의 `syn-datafield`/`belongID`(새 거래 ID 추가), 그리드 컬럼 튜플, `syn-events` 선언, 팝업 조각.
-5. **메뉴/설정**: 새 화면이면 `menus.json` 등록과 `functions`/역할 — `handstack-module-development`.
+5. **메뉴/설정**: 새 화면이면 셸의 메뉴 원천(DB 또는 `menus.json`)에 등록하고 `functions`/역할을 설정 — `handstack-module-development`.
 6. **부수 계약**: 코드도움 거래, 파일 저장소, 프롬프트, 외부 호출이 필요하면 해당 스킬. 여러 서버 호출을 한 요청으로 엮어야 하면 `handstack-workflow-contracts`.
 7. **반영 실행**: 변경한 계약·정적 파일이 서버에 반영되는 방법(복사/감시/refresh/재시작)과 빌드의 배포 부작용은 `handstack-host-operations`로 확인한다.
 

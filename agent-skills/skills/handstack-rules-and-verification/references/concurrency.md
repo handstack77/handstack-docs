@@ -23,6 +23,7 @@
 아래는 소스를 읽어 확인한 내용이며 실행 환경에서 다시 확인하기 전에는 보장으로 쓰지 않는다.
 
 - `.txn` 서비스의 `TransactionScope: true`이면 요청의 모든 statement가 **하나의 연결·트랜잭션**에서 실행되고, 끝까지 예외 없이 가면 한 번에 커밋된다. `false`이면 statement별로 자동 커밋이라 중간 실패 시 앞선 변경이 남는다.
+- 위의 하나는 **데이터 원본 하나 안에서만**이다. statement가 여러 데이터 원본을 쓰면 원본마다 연결과 트랜잭션이 생기고 순서대로 커밋되므로 일부만 커밋될 수 있다. 보상·재처리를 설계한다.
 - 격리 수준 우선순위: statement 파일 header의 `<isolation>` → 데이터 원본(`DataSource`)의 `TransactionIsolationLevel` → `ReadCommitted`. 값은 .NET `IsolationLevel` 이름이어야 하며(`ReadCommitted`, `RepeatableRead`, `Serializable`, `Snapshot` 등) **이름이 틀리면 트랜잭션을 시작하지 않는 것으로 읽힌다** — 오타를 내지 말고 실행으로 확인한다. DBMS가 지원하지 않는 수준은 오류가 날 수 있다.
 - **롤백은 예외나 명령(before/after command) 오류일 때만** 일어난다. SQL의 `TRY/CATCH`로 오류를 잡아 `Exception` 결과(첫 결과 집합)로 돌려주는 관례는 정상 응답이므로 **커밋된다**. 따라서 같은 요청의 다른 seq가 이미 쓴 변경은 남는다.
   - 업무 오류를 결과로 돌려주려면 **오류를 판정한 뒤에는 변경 SQL을 실행하지 않도록** 같은 batch 안에서 검사 → 쓰기 순서를 지키고, 이후 seq의 SQL도 같은 조건을 다시 검사하게 한다(statement는 서로의 오류 결과를 보고 자동으로 건너뛰지 않는다).

@@ -20,10 +20,10 @@ description: HandStack syn.js 업무 화면(HTML·JS 쌍)을 만들거나 고친
 [바인딩 규칙](references/binding-rules.md)에 근거와 오류 메시지가 있다. 요약:
 
 - **입력 수집**: `inputs: [{type:'Row', dataFieldID:'MainForm'}]`은 그 `<form syn-datafield="MainForm">` 안의 컨트롤 중 `syn-options.belongID`에 **해당 거래 ID가 들어 있는 것만** 전송한다. 그리드는 `columns` 튜플의 8번째 값(belongID)이 같은 역할이다. `dataFieldID`를 생략하면 첫 `<form>`을 쓴다.
-- **출력 바인딩**: `outputs`는 **배열 순서**대로 서버 결과 집합과 짝지어진다. 개수가 다르면 `거래 응답 정의와 데이터 갯수가 다릅니다` 오류로 끝난다. Form 출력은 그 폼 안의 `syn-datafield` 컨트롤에 컬럼 이름으로 채우고(belongID와 무관), 대상이 없으면 `Output Mapping 확인 필요` 오류다.
+- **출력 바인딩**: `outputs`는 **배열 순서**대로 서버 결과 집합과 짝지어진다. 개수가 다르면 `거래 응답 정의와 데이터 갯수가 다릅니다` 오류로 끝난다. Form 출력은 그 폼 안의 `syn-datafield` 컨트롤에 컬럼 이름으로 채우며(belongID와 무관) 받을 컨트롤이 없으면 **오류 없이 버려진다**. Grid 대상이 없으면 `Output Mapping 확인 필요` 오류다.
 - **그리드 입력**: `Row`는 선택된 행 한 줄(+Flag), `List`는 변경 행만 `D → U → C` 순서로 전송된다. 변경이 없으면 서버에는 `DefaultEmpty` 한 줄이 간다.
 - **결과 처리**: `transactionAction`은 Promise를 반환하지 않는다. 결과는 `outputs`로 자동 반영되고, 후처리는 `transaction.X.callback(error, responseObject, additionalData, correlationID)` 또는 `hook.afterTransaction(error, functionID, responseData, additionalData)`에서 한다. **callback이 `undefined`를 반환(일반적인 경우)하면 afterTransaction은 호출되지 않는다.** 한 거래에는 둘 중 하나만 쓴다.
-- **오류 경로**: 매핑 오류(`errorText`)는 콜백/afterTransaction 없이 로그만 남기고 끝난다. `beforeTransaction`이 `false`를 반환하면 요청하지 않고 afterTransaction이 오류 문자열과 함께 호출된다. 업무 오류는 `Exception` Form 출력(첫 출력)으로 받아 `$string.toBoolean($this.store.Exception.Error)`로 판정하고, 통신 성공을 저장 성공으로 알리지 않는다.
+- **오류 경로**: 서버 오류(계약·SQL·권한)는 콜백/afterTransaction을 부르지 않고 `hook.frameEvent('transactionException', …)`으로 온다. 매핑 오류(`errorText`)는 로그만 남긴다. `beforeTransaction`이 `false`를 반환하면 요청하지 않고 afterTransaction이 오류 문자열과 함께 호출된다. 서버 계약이 `Exception` 결과를 돌려주는 거래는 첫 `Form` 출력으로 받아 `$string.toBoolean($this.store.Exception.Error)`로 업무 오류를 판정하고, 통신 성공을 저장 성공으로 알리지 않는다.
 
 ## 구현 절차
 
@@ -35,7 +35,7 @@ description: HandStack syn.js 업무 화면(HTML·JS 쌍)을 만들거나 고친
 
 ## 지켜야 할 습관
 
-- 기존 코드의 이벤트 이름 규칙은 `{컨트롤ID}_{이벤트}`이고 **`syn-events`에 이벤트를 선언해야 호출된다**. 핸들러만 만들고 선언을 빠뜨리는 것이 가장 흔한 실수다.
+- 기존 코드의 이벤트 이름 규칙은 `{컨트롤ID}_{이벤트}`이고 **`syn-events`에 이벤트를 선언해야 호출된다**. 핸들러만 만들고 선언을 빠뜨리는 것이 가장 흔한 실수다. 예외로 컨트롤 콜백(`{id}_onselect`, 그리드 `{id}_codeChange`, `{id}_cellButtonClick`)은 선언 없이 이름으로 호출된다.
 - 컨트롤 접근은 `syn.$l.get('id')`, 그리드는 `syn.uicontrols.$auigrid.*`, 값 변환은 `$string`/`$object`/`$date` 헬퍼를 쓴다. DOM·그리드 내부 상태를 직접 건드려 Flag·변경 추적을 우회하지 않는다.
 - 저장 전 입력 검증은 화면에서 먼저 하되 서버(SQL/함수)에서도 같은 조건을 확인한다. 화면 검사만으로 데이터 무결성을 보장하지 않는다.
 - 빈 결과, 입력 오류, 업무 거절, 결과 불명(응답 유실)을 구분해 보여 준다. 상태 표와 HandStack 구현 연결은 [화면 상태 설계](references/ux-states.md).

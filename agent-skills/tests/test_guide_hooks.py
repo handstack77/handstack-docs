@@ -24,12 +24,13 @@ class DeployGate(unittest.TestCase):
         for cmd in ("./publish.ps1 win publish Release x64", "pwsh -File publish.ps1", "handstack stop",
                     "handstack purgecontracts --ack=x", "rm -rf $HANDSTACK_HOME/modules",
                     "robocopy a b /mir", "rsync -a --delete a/ host:/b", "curl -X POST http://h/api/update-packages",
-                    "docker compose down"):
+                    "docker compose down", "handstack stop --all", "%HANDSTACK_CLI% stop", "\"$HANDSTACK_SRC/publish.sh\" linux build Release x64",
+                    "call %HANDSTACK_SRC%\\publish.bat"):
             self.assertIsNotNone(g.check(cmd), cmd)
 
     def test_safe_commands_pass(self):
         for cmd in ("dotnet build -c Release", "handstack stop --port=8421", "robocopy a b /e", "git status",
-                    "python hs_inspect.py --screen ABC010", "curl http://localhost:8421/checkip"):
+                    "python hs_inspect.py --screen ABC010", "curl http://localhost:8421/checkip", "./post-publish.sh", "%HANDSTACK_CLI% stop --pid=1"):
             self.assertIsNone(g.check(cmd), cmd)
 
     def test_exit_codes_with_and_without_approval(self):

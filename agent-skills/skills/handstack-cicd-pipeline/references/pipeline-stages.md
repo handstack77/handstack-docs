@@ -28,8 +28,8 @@
 ## 2. 빌드
 
 - 의존성 복원: 저장소의 `install.*`(npm/libman 등 포함) 또는 `dotnet restore`. **[문서]** 로컬 기본은 `env → install → build`.
-- 모듈은 `dotnet build -c Release <csproj>`. 모듈 csproj의 PreBuild/PostBuild가 `HANDSTACK_HOME`을 건드리는지 먼저 읽는다. **[소스 확인]** 프레임워크 `publish.ps1`은 모듈을 `dotnet build`(publish 아님)로 산출 폴더에 출력한다.
-- 러너에서는 항상 임시 홈을 지정한다: `HANDSTACK_HOME=<작업폴더>/artifacts/home`, `HANDSTACK_SRC=<소스 루트>`.
+- 모듈은 `dotnet build -c Release <csproj>`. 실행 전에 csproj의 PreBuild/PostBuild를 읽는다. **[소스 확인]** 프레임워크 `publish.ps1`은 모듈을 `dotnet build`(publish 아님)로 산출 폴더에 출력한다.
+- 러너에서는 임시 홈을 지정한다: `HANDSTACK_HOME=<작업폴더>/artifacts/home`, `HANDSTACK_SRC=<소스 루트>`. 후처리가 프로젝트 전용 홈 변수를 쓰면 그 변수도 `-p:<속성>=<임시 경로>`로 재정의한다. `OutputPath` 재정의만으로는 삭제·복사 대상이 바뀌지 않는다.
 - 빌드 성공은 계약 복사·DB 접속·화면 동작의 증거가 아니다. 5절 스모크가 그 역할을 한다.
 
 ## 3. 패키징
@@ -48,7 +48,7 @@
 2. 필요한 모듈만으로 `ack`를 기동한다: `ack --port=<빈 포트> --modules=wwwroot,transact,dbclient[,function…]` **[문서]**.
 3. `GET /checkip` 응답, 대표 화면 정적 파일 응답(`/{모듈}/…`), 대표 조회 거래 1건(`/transact/api/transaction/execute`), 업무 모듈의 동적 함수가 있으면 그 호출 1건.
 4. DB가 필요한 거래는 CI용 테스트 DB를 쓰거나 "DB 미연결 스모크"로 범위를 명시한다. 운영 DB에 연결하지 않는다.
-5. 프로세스를 포트로 종료한다(`handstack stop --port=…`). 인자 없는 `stop`은 다른 인스턴스를 종료할 수 있다.
+5. 프로세스를 포트로 종료한다(`handstack stop --port=…`). `--pid`/`--port` 없는 `stop`은 다른 인스턴스를 종료할 수 있다.
 6. 이 단계 이전에 **ack 외 호스트 버전이 .NET 런타임과 맞는지**(TargetFramework와 러너/이미지)를 확인한다.
 
 ## 5. CI 도구 골격 (미검증)
@@ -102,7 +102,7 @@ jobs:
 
 ## 6. 환경 분리
 
-- 환경 이름은 `ACK_ENVIRONMENT`(D/S/P)와 `appsettings.{환경}.json`, 환경 변수 `AppSettings__키`로 구분한다. 우선순위와 재시작 필요 여부는 `handstack-host-operations`의 설정 계층 절.
+- 설정 파일은 `ACK_ENVIRONMENT`(`appsettings.{이름}.json`)와 환경 변수 `AppSettings__키`로 고르고, 실행 환경 구분은 `AppSettings:RunningEnvironment`(D/S/P/T)다. 우선순위와 재시작 필요 여부는 `handstack-host-operations`의 설정 계층 절.
 - 화면 쪽 `syn.config.json`은 환경별 파일을 두고 배포 때 하나만 복사하는 프로젝트가 많다. 파이프라인이 `대상 환경 ↔ 복사 원본 파일명`을 검사하고, 브라우저 세션 캐시 때문에 `SystemVersion`을 올리는지 확인한다.
 - 개발 편의 설정(`IsEnabledDevAutoSignIn`)은 `D` 환경에만 둔다.
 
@@ -113,6 +113,7 @@ jobs:
 | 배포했는데 예전 화면/계약 | 서버가 읽는 경로(원본/복사본), 파일 감시 꺼짐(재시작/`refresh`), 브라우저·`syn.config.json` 캐시 |
 | 복사 중 파일 잠김 | 서비스·앱 풀을 먼저 정지하지 않음, 복사 재시도(`/R:2 /W:3`) |
 | 다른 모듈 계약이 사라짐 | 공유 `contracts`를 미러링 |
+| 재시작 뒤 계약이 사라짐 | 모듈 `Contracts`에 없는 파일을 공유 `contracts`에만 배포(`IsModulePurgeContract`) |
 | 기동 시 의존 DLL 오류 | 모듈 빌드 산출물 일부만 복사, 런타임 버전 불일치 |
 | 컨테이너를 새 이미지로 바꿨는데 변경 없음 | 볼륨이 비어 있지 않아 시드가 복사되지 않음([배포 방식](deploy-methods.md)) |
 | 파이프라인이 매번 실패 | 기존 화면의 누적 경고를 전수 점검에 포함 → 변경 범위만 점검 |

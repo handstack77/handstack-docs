@@ -1,0 +1,4 @@
+interface:
+  display_name: "HandStack SQL 계약"
+  short_description: "Design and fix HandStack dbclient .dbc SQL contracts"
+  default_prompt: "$handstack-dbclient-contracts 스킬로 요청한 SQL 계약(.dbc)의 statement와 파라미터를 작성하거나 수정해 줘."

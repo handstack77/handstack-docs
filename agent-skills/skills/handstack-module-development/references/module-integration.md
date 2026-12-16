@@ -32,7 +32,7 @@
 |---|---|
 | 화면 404 | 열린 URL의 `/{Module}/view/…` 경로·대소문자 → 호스트가 서빙하는 `WWWRootBasePath` → 파일 존재 |
 | 메뉴에 안 보임 | 메뉴 형식·`showYN`/`ViewYN` → 부모 연결 → 역할 → 메뉴 캐시(브라우저 세션) |
-| 계약 수정이 안 먹음 | 런타임 계약 폴더 vs 소스 → `IsCopyContract`/`IsPurgeContract` → 서버 refresh/감시 → 같은 ID 중복 |
+| 계약 수정이 안 먹음 | 런타임 계약 폴더 vs 소스 → `IsCopyContract`/`IsPurgeContract`, 호스트의 `IsModulePurgeContract`(시작 때 `contracts`를 비움) → 서버 refresh/감시 → 같은 ID 중복 |
 | 거래 `요청 가능화면` 오류 | `.txn`의 `AccessScreenID`에 호출 화면 ID가 있는지 |
 | 빌드 후 수정이 사라짐 | PostBuild가 런타임 폴더를 재생성함 — 원본 위치와 환경 변수 확인 |
 | 설정 변경 무반응 | `IsConfigurationWatching` 여부, 재시작 필요(`reference/api/ack-프로그램`의 재시작 필요 키), `syn.config.json` 세션 캐시 |

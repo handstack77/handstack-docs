@@ -44,7 +44,7 @@ ORDER BY B.CreatedAt DESC;
 - SQL 본문은 **항상 CDATA**로 감싼다(`<`, `&` 오류 방지). 동적 요소(`<if>`, `<filters>`, `<pretreatment>`)는 CDATA 바깥에 둔다.
 - `datasource`는 서버 `DataSource`에 등록된 ID다. statement 단위 `datasource="…"` 덮어쓰기가 가능하다. 연결 문자열은 계약에 쓰지 않는다.
 - **header `<use>`**: `N`이면 그 파일의 모든 statement를 로드하지 않는다. header의 `application/project/transaction`을 비우면 폴더·파일명(`{App}/{Project}/{ID}`)에서 보완한다. 선택 요소 `<isolation>`(예: `ReadCommitted`, `Serializable`)은 트랜잭션 격리 수준이다.
-- statement 속성(선택): `desc`, `modified`, `timeout`(초, 0=기본값), `native`(공급자 네이티브 파라미터 경로), `datasource`(덮어쓰기), `before`/`after`/`fallback`(SQL 실행 전/후/실패 시 호출할 거래 `App|Project|Tx|Service`; before 실패 시 SQL을 실행하지 않고 오류). **dbclient는 statement의 `use`·`transactionlog` 속성을 읽지 않는다**(`transactionlog`는 graphclient·prompter 계약에서 읽는다) — 비활성화는 header `<use>` 또는 statement 삭제로 한다(function/command의 `use`는 별개).
+- statement 속성(선택): `desc`, `modified`, `timeout`(초, 0=기본값), `native`(공급자 네이티브 파라미터 경로), `datasource`(덮어쓰기), `before`/`after`/`fallback`(SQL 실행 전/후/실패 시 호출할 거래 `App|Project|Tx|Service`; before 실패 시 SQL을 실행하지 않고 오류), `use`(`N`이면 등록하지 않음), `transactionlog`(`Y`이면 거래 로그). `use`·`transactionlog`를 statement에서 읽는 것은 서버 버전에 따라 다르므로(v2026.12.2 이하는 서버 소스 확인) 구버전에서 끄려면 header `<use>`나 statement 삭제를 쓴다.
 - 기존 파일의 들여쓰기(탭/공백), 줄바꿈, BOM을 유지한다.
 
 ## 2. statement와 seq
@@ -65,14 +65,14 @@ ORDER BY B.CreatedAt DESC;
 <param id="@RowID"   type="String"   length="32"  value="@SUID" />
 ```
 
-- `id`는 `@이름`(Cypher는 `$이름`). 화면 필드 이름 = 파라미터 이름(`@` 제외)이다. 대소문자까지 맞춘다.
+- `id`와 SQL 본문은 대상 DB의 접두를 쓴다(Oracle `:이름`, 그 밖은 `@이름`, Cypher는 `$이름`). 화면 필드 이름 = 접두를 뺀 파라미터 이름이며 대소문자까지 맞춘다.
 - `type`: 관례적으로 `String`(대부분), `Int32`/`Int64`/`Decimal`/`DateTime`/`Date`, 공급자에 따라 `VarChar`/`NVarChar`. `length`는 문자열 길이, 길이 제한이 없으면 `-1`. 길이를 실제 컬럼보다 크게 두지 않는다.
-- 파라미터 선택 속성: `required`, `direction`(`Input` 기본), `test`(IDE 테스트 값), `transform`.
+- 파라미터 선택 속성: `required`, `direction`(`Input` 기본), `source`(다른 파라미터 값을 가져옴), `test`(IDE 테스트 값), `transform`. `required`를 실행 때 검사하는지는 서버 버전에 따라 다르므로 필수값은 SQL이나 화면 검증도 함께 둔다.
 - **기본값 `value`**: 요청에 값이 없거나 비어 있을 때 쓰인다.
-  - `"NULL"` — 요청에 파라미터가 아예 없으면 **바인딩하지 않고**, 빈 문자열로 오면 **빈 문자열**을 바인딩한다(DB `NULL`이 아니다). 그래서 숫자·날짜 열에 넣을 때 `CASE WHEN @SortNo = '' THEN NULL ELSE @SortNo END`를 쓴다.
+  - `"NULL"` — 요청에 파라미터가 아예 없으면 **바인딩하지 않는다**. 빈 문자열로 오면 `String` 타입은 빈 문자열을, 그 밖의 타입(`Int32`, `Decimal`, `DateTime` 등)은 DB `NULL`을 바인딩한다. 네이티브 경로(`native`)는 빈 문자열을 그대로 바인딩한다.
   - 특수 토큰: `@SUID`(순차 ID 32자리), `@GUID`, `@NOW`, `@UTCNOW`, `@TRUE`, `@FALSE`, `@DBNULL`(진짜 DB NULL).
   - 그 외 문자열은 그 값 자체가 기본값.
-- **서버 주입 변수 `@$이름`**: 인증 토큰의 `Variable` 항목(예: 회사 번호, 사용자 번호)은 서버가 모든 입력 묶음에 `$이름` 필드로 추가한다(`<param id="@$CompanyNo" …/>`로 선언해 사용). 같은 이름을 클라이언트가 보내도 서버 값으로 대체되므로, **사용자·회사 같은 권한 범위 값은 화면 hidden 값 대신 이 변수를 쓰는 것이 안전**하다. 어떤 키가 토큰에 들어 있는지는 로그인 발급 코드로 확인한다. 정책 클레임은 `#` 접두사 필드로 같은 방식으로 주입된다.
+- **서버 주입 변수 `@$이름`**: 인증 토큰의 `Variable` 항목(예: 회사 번호, 사용자 번호)은 서버가 모든 입력 묶음에 `$이름` 필드로 추가한다(`<param id="@$CompanyNo" …/>`로 선언해 사용). 서버 값으로 대체되는 것은 **토큰에 있는 키뿐**이다. 토큰이 없거나 키가 없으면 클라이언트가 보낸 `$이름` 값이 그대로 들어오고, `source="$이름"`도 원본이 없으면 클라이언트 값을 쓴다. 권한 범위 값은 hidden 값 대신 이 변수를 쓰되, 토큰 발급 코드에 그 키가 있고 거래가 인증을 요구하는지 확인한다. 정책 클레임은 `#` 접두사 필드로 같은 방식으로 주입된다.
 - SQL에서 쓰는 모든 `@Param`을 선언한다. 선언되지 않은 파라미터는 바인딩되지 않아 실행 시 "변수 선언 필요" 오류가 난다. 반대로 SQL이 쓰지 않는 파라미터는 지운다.
 - `@Flag`는 선언하지 않는다. 그리드 행의 `Flag`(C/U/D/R)는 `<if test>` 조건에서 이름 `Flag`로 직접 참조한다.
 
@@ -105,7 +105,7 @@ ORDER BY B.CreatedAt DESC;
 
 ## 5. 오류(Exception) 결과 관례
 
-업무 규칙 위반(중복 키 등)을 예외 대신 결과로 돌려주는 계약은 `TRY/CATCH`로 감싼 뒤 항상 아래 5개 컬럼의 1행을 **첫 결과 집합**으로 반환한다.
+업무 오류를 알리는 방식은 프로젝트마다 다르므로 이웃 계약을 따른다. 그중 업무 규칙 위반(중복 키 등)을 예외 대신 결과로 돌려주는 관례는 `TRY/CATCH`로 감싼 뒤 항상 아래 5개 컬럼의 1행을 **첫 결과 집합**으로 반환한다(예제는 SQL Server용 T-SQL). 전체를 취소해야 하는 오류는 결과로 바꾸지 않고 `THROW`(다른 DB는 해당 예외)로 올린다.
 
 ```sql
 DECLARE @ErrorStack NVARCHAR(4000) = '', @ErrorMessage NVARCHAR(1000) = '',
@@ -148,7 +148,8 @@ SELECT @ErrorNumber AS Error, @ErrorSeverity AS Level, @ErrorMessage AS Message,
 ## 7. 방언·데이터 원본
 
 - 지원: SQL Server, Oracle, MySQL/MariaDB, PostgreSQL, SQLite. 이웃 계약과 같은 방언을 쓰고, 한 계약에서 다른 방언으로 옮기지 않는다(T-SQL `ISNULL`/`GETDATE`/`TRY…CATCH`는 SQL Server 전용).
-- 파라미터 접두 `@`는 서버가 공급자별로 변환한다(Oracle은 `:`). SQL 본문에서는 계약 관례 그대로 `@`를 쓴다.
+- 서버는 SQL 본문의 `@`를 다른 접두로 바꾸지 않는다. 파라미터 **이름**의 `@`·`#`·`:`만 떼고 바인딩한다.
+- Oracle 프로시저처럼 공급자 타입이 필요한 계약은 `native="true"`와 DB 타입명(`Varchar2`, `Decimal`, `Clob`, `RefCursor`)을 쓴다. 결과 집합은 `direction="Output"`인 `RefCursor` 파라미터로 받는다(`OPEN :O_RESULT FOR SELECT …`).
 - 데이터 원본 ID(`DB01`, `QWK01` 등)는 공급자 이름이 아니다. 실제 DB 종류는 서버 설정으로 확인한다.
 - 테이블 생성·초기화 같은 DDL/데이터 파괴 SQL은 요청 범위일 때만 작성하고, 운영 DB에서 실행하지 않는다.
 
@@ -165,7 +166,7 @@ SELECT @ErrorNumber AS Error, @ErrorSeverity AS Level, @ErrorMessage AS Message,
 - [ ] SQL의 모든 `@Param`이 `<param>`으로 선언됨(그리고 반대도)
 - [ ] 화면 필드 이름 ↔ 파라미터 이름 일치, belongID에 거래 ID 포함
 - [ ] `SELECT` 순서 = 화면 outputs 순서, Exception 집합 위치 유지
-- [ ] 숫자/날짜 빈 값 처리(`value="NULL"`은 빈 문자열)
+- [ ] 빈 값 처리 확인(`value="NULL"`의 빈 문자열은 `String`이면 `''`, 그 밖의 타입이면 `NULL`)
 - [ ] 변경 seq가 둘 이상이면 오류 반환 뒤 쓰기가 계속되지 않음(8절)
 - [ ] CDATA, XML 파싱 성공, 파일 인코딩 유지
 - [ ] 값은 바인딩, 식별자는 고정 분기/`<filters>` 허용 목록

@@ -2,7 +2,7 @@
 """HandStack 빌드·배포 스크립트 정적 점검 (읽기 전용, Python 3.10+, 표준 라이브러리만 사용).
 
 CI 정의(Jenkinsfile, GitHub Actions, GitLab CI), 빌드·배포 스크립트(.bat/.cmd/.ps1/.sh), Dockerfile/compose,
-설정 파일(appsettings*.json)에서 배포 사고로 이어지기 쉬운 패턴을 찾는다. 스크립트나 SQL을 실행하지 않고,
+설정 파일(appsettings*.json), 프로젝트 파일(.csproj)에서 배포 사고로 이어지기 쉬운 패턴을 찾는다. 스크립트나 SQL을 실행하지 않고,
 비밀 후보는 값을 마스킹해서 위치만 보고한다. 결과는 후보이므로 대상 소스에서 확정한다.
 """
 from __future__ import annotations
@@ -22,7 +22,8 @@ RULES = {
     "secret": ("ERROR", "비밀 값으로 보이는 리터럴 — CI 비밀 저장소·환경 변수로 주입하고 이미 노출됐다면 폐기·재발급"),
     "shared-mirror": ("WARN", "공유 폴더(contracts 등)를 미러링/삭제 동기화 — 같은 홈을 쓰는 다른 모듈의 파일이 삭제될 수 있음"),
     "home-delete": ("ERROR", "HANDSTACK_HOME 자체를 삭제 — 하위 폴더 단위로 대상을 한정"),
-    "stop-all": ("WARN", "인자 없는 handstack stop — 여러 ack/dotnet 프로세스를 종료할 수 있음(--port 지정)"),
+    "stop-all": ("WARN", "인자 없는 handstack stop 또는 stop --all — 다른 ack 프로세스까지 종료할 수 있음(--port/--pid 지정, 구버전은 dotnet 프로세스도 종료)"),
+    "build-side-effect": ("WARN", "빌드 타깃이 홈·배포 폴더를 삭제/미러링하거나 프로세스를 종료 — 빌드만 해도 실행 환경이 바뀜, 관련 속성을 임시 경로로 덮어써 격리"),
     "purge-contracts": ("INFO", "purgecontracts는 계약 파일을 삭제 — 대상 경로를 출력해 확인한 뒤에만"),
     "publish-shared-home": ("WARN", "publish 스크립트 호출에 HANDSTACK_HOME 격리 없음 — publish는 대상 폴더와 HANDSTACK_HOME/contracts를 삭제"),
     "env-mix": ("WARN", "운영/릴리즈 성격의 파일에서 development 설정 파일을 복사 — 환경 값 혼재 가능"),
@@ -45,6 +46,22 @@ BEARER_LITERAL = re.compile(r"(?i)authorization\s*:\s*bearer\s+([A-Za-z0-9._\-]{
 URL_CREDENTIAL = re.compile(r"(?i)\b[a-z][a-z0-9+.\-]*://([^/\s:@]+):([^/\s@]{3,})@")
 KEY_TOKEN = re.compile(r"\b(AKIA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{30,}|glpat-[A-Za-z0-9_\-]{20,}|xox[baprs]-[A-Za-z0-9\-]{10,})\b")
 PRIVATE_KEY = re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----")
+SHELL_ASSIGN = re.compile(r"""(?im)^[ \t]*(?:@?set[ \t]+"?|export[ \t]+)([A-Za-z0-9_]*(?:PASSWORD|PASSWD|SECRET|API_?TOKEN|ACCESS_?TOKEN|AUTH_?TOKEN|MANAGEMENT_?KEY|HOSTACCESSID)[A-Za-z0-9_]*)=([^\s"'&|;]{8,})""")
+SQLCMD_PASSWORD = re.compile(r"""\b(?i:sqlcmd)\b[^\r\n]*?[ \t]-P[ \t]*["']?([^\s"']{4,})""")
+VARIABLE_VALUE = re.compile(r"^\$[A-Za-z_]\w*$|=\$[A-Za-z_]|^![A-Za-z_]\w*!$")
+CONSTANT_NAME = re.compile(r"^[A-Z]+(_[A-Z]+)+$")
+
+HOME_ROOT = re.compile(r"^(?:%handstack_home%|\$\{?handstack_home\}?|\$env:handstack_home)(?:/modules)?$")
+STOP_ALL = re.compile(r"""(?im)(?:\bhandstack(?:\.exe)?|%HANDSTACK_CLI%|\$\{?(?:HANDSTACK_)?CLI\}?|\$env:HANDSTACK_CLI)["']?[ \t]+stop(?:[ \t]+--all\b|[ \t]*(?:$|[|&;]))""")
+PUBLISH_CALL = re.compile(r"""(?im)(?:^|[\s;&|('"])(?:[^\s;&|'"]*[\\/])?publish\.(?:ps1|sh|bat)\b""")
+NOT_A_CALL = re.compile(r"(?i)^\s*(?:-\s+)?(?:run:\s*)?(?:echo|write-host|chmod|cat|type|ls|dir|rm|del|git|test)\b")
+ISOLATED_HOME = {
+    "script": re.compile(r"""(?im)(?:^[ \t]*|[;&][ \t]*)(?:@?set[ \t]+"?|export[ \t]+|env[ \t]+|\$env:)?HANDSTACK_HOME[ \t]*=[ \t]*(?P<value>[^\r\n;&]*)"""),
+    "ci": re.compile(r"""(?im)(?:^[ \t]*(?:-[ \t]+)?(?:run:[ \t]*)?(?:sh[ \t]+['"]+)?|[;&][ \t]*)(?:@?set[ \t]+"?|export[ \t]+|env[ \t]+|\$env:)?HANDSTACK_HOME[ \t]*[:=][ \t]*(?P<value>[^\r\n;&]*)"""),
+}
+PROJECT_TASK = re.compile(r"""<(RemoveDir|Delete|Exec)\b((?:[^>"']|"[^"]*"|'[^']*')*)>""", re.S)
+ENV_PROPERTY = re.compile(r"\$\([A-Z0-9]+_[A-Z0-9_]+\)")
+DESTRUCTIVE_COMMAND = re.compile(r"(?i)\b(taskkill|pkill|killall|kill|stop-process|rmdir|rd\s+/s)\b|\brm\s+-[a-z]*r|\brobocopy\b.*?/(mir|purge)\b|\brsync\b.*?--delete\b|\bremove-item\b.*?-recurse")
 
 
 def line_of(text: str, pos: int) -> int:
@@ -56,7 +73,43 @@ def mask(value: str) -> str:
 
 
 def is_placeholder(value: str) -> bool:
-    return bool(PLACEHOLDER.search(value.strip()))
+    text = value.strip()
+    return bool(PLACEHOLDER.search(text) or VARIABLE_VALUE.search(text) or CONSTANT_NAME.match(text))
+
+
+def is_shared_target(destination: str) -> bool:
+    dest = destination.strip("\"'").replace("\\", "/").rstrip("/").lower()
+    if HOME_ROOT.match(dest):
+        return True
+    return dest.split("/")[-1] == "contracts" and "/modules/" not in dest
+
+
+def isolates_home(body: str, kind: str, before: int) -> bool:
+    return any("HANDSTACK_HOME" not in m.group("value").upper() and m.group("value").strip(" \"'")
+               for m in ISOLATED_HOME[kind].finditer(body[:before]))
+
+
+def uses_environment(text: str, tainted: set[str]) -> bool:
+    return bool(ENV_PROPERTY.search(text)) or bool(set(re.findall(r"\$\(([A-Za-z_]\w*)\)", text)) & tainted)
+
+
+def tainted_names(body: str) -> tuple[set[str], set[str]]:
+    """환경 변수 경로를 담은 (항목 이름, 속성 이름). 속성을 거친 간접 참조까지 따라간다."""
+    properties = re.findall(r"<(\w+)(?:\s[^<>]*)?>([^<>]*\$\([^<>]*)</\1>", body)
+    tainted: set[str] = set()
+    for _ in range(3):
+        tainted |= {name for name, value in properties if uses_environment(value, tainted)}
+    items = {name for name, value in re.findall(r"""<(\w+)\s+Include\s*=\s*"([^"]*)\"""", body)
+             if uses_environment(value, tainted)}
+    return items, tainted
+
+
+def publish_call(body: str):
+    for m in PUBLISH_CALL.finditer(body):
+        start = body.rfind("\n", 0, m.end()) + 1
+        if not NOT_A_CALL.match(body[start:m.end()]):
+            return m
+    return None
 
 
 def kind_of(path: Path) -> str:
@@ -75,6 +128,8 @@ def kind_of(path: Path) -> str:
         return "settings"
     if name == ".env" or name.startswith(".env."):
         return "env"
+    if path.suffix.lower() == ".csproj":
+        return "project"
     return ""
 
 
@@ -99,6 +154,8 @@ def read_text(path: Path) -> str:
 
 def strip_comments(text: str, kind: str) -> str:
     """주석 줄을 같은 줄 수로 비운다(위치 보존). 문자열 안의 #는 신경 쓰지 않는 근사."""
+    if kind == "project":
+        return re.sub(r"<!--.*?-->", lambda m: "\n" * m.group(0).count("\n"), text, flags=re.S)
     out = []
     for line in text.splitlines():
         s = line.lstrip()
@@ -155,6 +212,25 @@ def lint(text: str, path: str, kind: str, disabled: set[str], tfm_major: int = 0
         add("secret", m.start(), mask(m.group(1)))
     for m in PRIVATE_KEY.finditer(body):
         add("secret", m.start(), "개인 키 블록")
+    if kind in {"script", "ci"}:
+        for m in SHELL_ASSIGN.finditer(body):
+            key, value = m.group(1), m.group(2)
+            if not is_placeholder(value) and not re.search(r"[\\/]|^[%$]", value):
+                add("secret", m.start(), f"{key}={mask(value)}")
+        for m in SQLCMD_PASSWORD.finditer(body):
+            if not is_placeholder(m.group(1)) and not m.group(1).startswith(("$", "%")):
+                add("secret", m.start(), f"sqlcmd -P {mask(m.group(1))}")
+
+    if kind == "project":
+        items, tainted = tainted_names(body)
+        for m in PROJECT_TASK.finditer(body):
+            task, attributes = m.group(1), m.group(2)
+            if task == "Exec":
+                command = DESTRUCTIVE_COMMAND.search(attributes)
+                if command:
+                    add("build-side-effect", m.start(), "Exec " + command.group(0).split()[0])
+            elif uses_environment(attributes, tainted) or set(re.findall(r"@\((\w+)\)", attributes)) & items:
+                add("build-side-effect", m.start(), task)
 
     if kind == "settings":
         for m in re.finditer(r'"ManagementKey"\s*:\s*""', body):
@@ -167,24 +243,23 @@ def lint(text: str, path: str, kind: str, disabled: set[str], tfm_major: int = 0
             tokens = [t.strip("\"'") for t in m.group(0).split()[1:]]
             paths = [t for t in tokens if not t.startswith("/")]
             flags = {t.lower() for t in tokens if t.startswith("/")}
-            if len(paths) >= 2 and flags & {"/mir", "/purge"}:
-                dest = paths[1].replace("\\", "/").rstrip("/").lower()
-                if dest.endswith("/contracts") and "/modules/" not in dest:
-                    add("shared-mirror", m.start(), "robocopy /mir")
+            if len(paths) >= 2 and flags & {"/mir", "/purge"} and is_shared_target(paths[1]):
+                add("shared-mirror", m.start(), "robocopy /mir")
         for m in re.finditer(r"(?i)\brsync\b[^\r\n]*--delete[^\r\n]*", body):
-            line = m.group(0)
-            if re.search(r"(?i)contracts/?(\s|$)", line):
+            command = re.split(r"\s*(?:&&|\|\||;|\|)\s*", m.group(0))[0]
+            operands = [t for t in command.split()[1:] if not t.startswith("-")]
+            if operands and is_shared_target(operands[-1]):
                 add("shared-mirror", m.start(), "rsync --delete")
         for m in re.finditer(r"(?i)(rm\s+-[a-z]*r[a-z]*f?[a-z]*\s+|remove-item\b[^\r\n]*?|rmdir\s+/s\s+(/q\s+)?|rd\s+/s\s+(/q\s+)?)\"?"
                              r"(\$\{?HANDSTACK_HOME\}?|\$env:HANDSTACK_HOME|%HANDSTACK_HOME%)[\\/]?\"?\s*($|[;&|])", body, re.M):
             add("home-delete", m.start())
-        for m in re.finditer(r"(?i)\bhandstack(\.exe)?\s+stop\s*($|[|&;])", body, re.M):
+        for m in STOP_ALL.finditer(body):
             add("stop-all", m.start())
         for m in re.finditer(r"(?i)\bpurgecontracts\b", body):
             add("purge-contracts", m.start())
-        publish_calls = list(re.finditer(r"(?i)(?:^|[\s;&|(])(?:\./|\.\\|call\s+|pwsh\s+(?:-\w+\s+)*(?:-File\s+)?)?publish\.(?:ps1|sh|bat)\b", body, re.M))
-        if publish_calls and not re.search(r"(?i)HANDSTACK_HOME\s*[=:]|\$env:HANDSTACK_HOME\s*=|set\s+\"?HANDSTACK_HOME=|export\s+HANDSTACK_HOME=", body):
-            add("publish-shared-home", publish_calls[0].start())
+        call = publish_call(body)
+        if call and not isolates_home(body, kind, call.end()):
+            add("publish-shared-home", call.end())
         if re.search(r"(?i)prod|release", Path(path).name) or re.search(r"(?i)\b(prod(uction)?|release)\b", body[:400]):
             for m in re.finditer(r"(?i)\b(copy|cp|xcopy|robocopy|Copy-Item)\b[^\r\n]*development[^\r\n]*", body):
                 add("env-mix", m.start())
@@ -234,6 +309,11 @@ def main(argv=None) -> int:
     ap.add_argument("--limit", type=int, default=200)
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args(argv)
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8")
+        except (AttributeError, ValueError):
+            pass
     if args.list_rules:
         for rid, (sev, msg) in RULES.items():
             print(f"{rid}\t{sev}\t{msg}")

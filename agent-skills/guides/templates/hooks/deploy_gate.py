@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Claude Code PreToolUse 훅(Bash): 운영에 영향을 주는 명령을 릴리즈 승인 없이는 막는다 (Python 3.10+, 표준 라이브러리만).
+"""Claude Code PreToolUse 훅(Bash·PowerShell): 운영에 영향을 주는 명령을 릴리즈 승인 없이는 막는다 (Python 3.10+, 표준 라이브러리만).
 
 표준 입력으로 훅 JSON(`tool_input.command`)을 받는다. 아래 위험 패턴에 해당하고 환경 변수 `RELEASE_APPROVAL`이
 비어 있으면 사유를 표준 오류로 출력하고 종료 코드 2로 끝낸다(에이전트에게 사유가 전달되고 명령은 실행되지 않는다).
@@ -16,9 +16,9 @@ import re
 import sys
 
 RULES = [
-    (r"(?i)(^|[\s;&|(])(\./|\.\\|call\s+)?publish\.(ps1|sh|bat)\b", "publish 스크립트는 대상 폴더와 HANDSTACK_HOME/contracts를 삭제한다"),
+    (r"""(?i)(^|[\s;&|(])(\./|\.\\|call\s+|["']?(%\w+%|\$env:\w+|\$\{?\w+\}?)["']?[\\/])?publish\.(ps1|sh|bat)\b""", "publish 스크립트는 대상 폴더와 HANDSTACK_HOME/contracts를 삭제한다"),
     (r"(?i)\bhandstack(\.exe)?\s+purgecontracts\b", "purgecontracts는 계약 파일을 삭제한다"),
-    (r"(?i)\bhandstack(\.exe)?\s+stop\s*($|[|&;])", "인자 없는 handstack stop은 여러 ack/dotnet 프로세스를 종료할 수 있다(--port 지정)"),
+    (r"""(?i)(\bhandstack(\.exe)?|%HANDSTACK_CLI%|\$\{?(HANDSTACK_)?CLI\}?|\$env:HANDSTACK_CLI)["']?\s+stop(\s+--all\b|\s*($|[|&;]))""", "인자 없는 handstack stop·stop --all은 여러 ack 프로세스를 종료할 수 있다(--port 지정)"),
     (r"(?i)(rm\s+-[a-z]*r[a-z]*f?[a-z]*|remove-item\b[^\r\n]*-recurse|rmdir\s+/s|rd\s+/s)[^\r\n]*HANDSTACK_HOME", "HANDSTACK_HOME 하위 삭제"),
     (r"(?i)\brobocopy\b[^\r\n]*/(mir|purge)\b", "robocopy /mir·/purge는 대상 폴더의 다른 파일을 삭제한다"),
     (r"(?i)\brsync\b[^\r\n]*--delete\b", "rsync --delete는 대상 폴더의 다른 파일을 삭제한다"),

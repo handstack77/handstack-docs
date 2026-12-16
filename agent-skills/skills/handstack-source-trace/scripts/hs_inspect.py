@@ -169,10 +169,14 @@ def literal_strings(text: str):
     return re.findall(r"""['"]([^'"]*)['"]""", text)
 
 
+def key_re(*names: str):
+    return r"""(?<![\w$])["']?(?:""" + "|".join(names) + r""")["']?\s*:\s*"""
+
+
 def belong_ids(text: str | None):
     if not text:
         return []
-    m = re.search(r"""belongID\s*:\s*(\[[^\]]*\]|'[^']*'|"[^"]*")""", text)
+    m = re.search(key_re("belongID") + r"""(\[[^\]]*\]|'[^']*'|"[^"]*")""", text)
     return literal_strings(m.group(1)) if m else []
 
 
@@ -207,6 +211,9 @@ class ScreenHtml(HTMLParser):
             if tag in GRID_TAGS:
                 ctl["columns"] = grid_columns(opts)
             self.controls.append(ctl)
+            for extra, belong in composite_fields(tag, a.get("id", ""), opts, ctl["belong"]):
+                self.controls.append({"id": ctl["id"], "tag": "input", "type": "text", "field": extra, "form": ctl["form"],
+                                      "belong": belong, "has_datafield": True, "options": ""})
         for ev in re.findall(r"""['"](\w+)['"]""", a.get("syn-events", "")):
             self.events.append((a.get("id", ""), ev))
 
@@ -216,23 +223,36 @@ class ScreenHtml(HTMLParser):
 
     @staticmethod
     def _store(a, opts):
-        sid = re.search(r"""dataSourceID\s*:\s*['"](\w+)['"]""", opts)
-        st = re.search(r"""storeType\s*:\s*['"](\w+)['"]""", opts)
+        sid = re.search(key_re("dataSourceID") + r"""['"](\w+)['"]""", opts)
+        st = re.search(key_re("storeType") + r"""['"](\w+)['"]""", opts)
         cols = []
-        m = re.search(r"columns\s*:\s*\[", opts)
+        m = re.search(key_re("columns") + r"\[", opts)
         if m:
             span = balanced(opts, m.end() - 1, "[", "]")
             if span:
                 for obj in re.findall(r"\{[^{}]*\}", opts[span[0]:span[1] + 1]):
-                    d = re.search(r"""data\s*:\s*['"](\w+)['"]""", obj)
+                    d = re.search(key_re("data") + r"""['"](\w+)['"]""", obj)
                     if d:
                         cols.append({"field": d.group(1), "belong": belong_ids(obj)})
         return {"id": a.get("id", ""), "source": sid.group(1) if sid else "", "type": st.group(1) if st else "", "columns": cols}
 
 
+def composite_fields(tag: str, cid: str, opts: str, belong):
+    """syn_dateperiodpicker/syn_codepicker가 런타임에 만드는 추가 입력의 (syn-datafield, belongID)."""
+    def opt(name):
+        m = re.search(key_re(name) + r"""['"]([\w$]+)['"]""", opts)
+        return m.group(1) if m else ""
+    if tag == "syn_dateperiodpicker":
+        return [(opt("startDataFieldID") or f"{cid}_StartedAt", belong), (opt("endDataFieldID") or f"{cid}_EndedAt", belong)]
+    if tag == "syn_codepicker" and opt("textDataFieldID"):
+        m = re.search(key_re("textBelongID") + r"""(\[[^\]]*\]|'[^']*'|"[^"]*")""", opts)
+        return [(opt("textDataFieldID"), literal_strings(m.group(1)) if m else [])]
+    return []
+
+
 def grid_columns(opts: str):
     """columns 배열의 튜플 [필드, 헤더, 너비, 숨김, 형식, 읽기전용, 정렬, belongID, {옵션}]을 해석."""
-    m = re.search(r"columns\s*:\s*\[", opts)
+    m = re.search(key_re("columns") + r"\[", opts)
     if not m:
         return []
     span = balanced(opts, m.end() - 1, "[", "]")
@@ -249,7 +269,7 @@ def grid_columns(opts: str):
                 belong = literal_strings(parts[7]) if len(parts) > 7 else []
                 cols.append({"field": field, "belong": belong})
         elif item.startswith("{"):
-            d = re.search(r"""(?:dataField|data)\s*:\s*['"](\w+)['"]""", item)
+            d = re.search(key_re("dataField", "data") + r"""['"](\w+)['"]""", item)
             if d:
                 cols.append({"field": d.group(1), "belong": belong_ids(item)})
     return cols
@@ -294,8 +314,14 @@ def object_block(text: str, key: str, within: str | None = None):
     return None
 
 
+def strip_js_comments(text: str) -> str:
+    """문자열은 보존하고 // 와 /* */ 주석만 공백으로 바꾼다(줄 수 유지)."""
+    pat = r"""'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"|`(?:\\.|[^`\\])*`|//[^\n]*|/\*.*?\*/"""
+    return re.sub(pat, lambda m: re.sub(r"[^\n]", " ", m.group(0)) if m.group(0)[0] == "/" else m.group(0), text, flags=re.S)
+
+
 def parse_js(text: str, stem: str):
-    info = {"object": None, "hooks": [], "events": [], "transactions": {}, "actions": [], "directs": [], "methods": []}
+    info = {"object": None, "hooks": [], "events": [], "transactions": {}, "actions": [], "directs": [], "methods": [], "direct_ids": [], "accessor_ids": []}
     m = re.search(r"^\s*(?:let|var|const)\s+\$(\w+)\s*=\s*\{", text, re.M)
     if not m:
         return info
@@ -327,10 +353,13 @@ def parse_js(text: str, stem: str):
             fid = re.search(r"""functionID\s*:\s*['"](\w+)['"]""", blk)
             tx["functionID"] = fid.group(1) if fid else key
             info["transactions"][key] = tx
-    info["actions"] = sorted(set(re.findall(r"""transactionAction\(\s*['"](\w+)['"]""", text)))
-    for m2 in re.finditer(r"transactionDirect\(\s*\{", text):
-        sp = balanced(text, m2.end() - 1, "{", "}")
-        blk = text[sp[0]:sp[1] + 1] if sp else ""
+    code = strip_js_comments(text)
+    info["actions"] = sorted(set(re.findall(r"""transactionAction\(\s*['"](\w+)['"]""", code)))
+    info["direct_ids"] = sorted(set(re.findall(r"""\bfunctionID\s*:\s*['"](\w+)['"]""", code)))
+    info["accessor_ids"] = sorted(set(re.findall(r"""\b(?:setterValue|getterValue)\(\s*['"](\w+)['"]""", code)))
+    for m2 in re.finditer(r"transactionDirect\(\s*\{", code):
+        sp = balanced(code, m2.end() - 1, "{", "}")
+        blk = code[sp[0]:sp[1] + 1] if sp else ""
         d = {}
         for k in ("programID", "businessID", "transactionID", "functionID"):
             mm = re.search(k + r"""\s*:\s*(['"]([^'"]*)['"]|[^,\n}]+)""", blk)
@@ -349,6 +378,14 @@ def parse_contract(path: Path, kind: str):
             rec.update(project=d.get("ProjectID"), transaction=d.get("TransactionID"), application=d.get("ApplicationID"),
                        top_project=d.get("TransactionProjectID"),
                        services={s.get("ServiceID"): s for s in d.get("Services", []) if isinstance(s, dict)})
+        elif path.name == "featureMeta.json":
+            d = parse_jsonc(text)
+            head = d.get("Header", {})
+            items = defaultdict(list)
+            for c in d.get("Commands", []):
+                items[c.get("ID")].append({"seq": str(c.get("Seq", 0)), "params": [(x.get("id") or "").lstrip("@") for x in c.get("Params", [])], "use": "Y"})
+            rec.update(application=head.get("ApplicationID"), project=head.get("ProjectID"), transaction=head.get("TransactionID"),
+                       items=dict(items), duplicates=[])
         elif kind == "repository":
             rec["items"] = len(parse_jsonc(text))
         else:
@@ -363,17 +400,23 @@ def parse_contract(path: Path, kind: str):
                        datasource=get("datasource"), language=get("language"))
             items = defaultdict(list)
             seen, dups = set(), []
-            for group in root:
+            containers = ("commands", "prompts", "requests")
+            groups = [root] if root.tag.replace(ns, "") in containers else list(root)
+            for group in groups:
                 gname = group.tag.replace(ns, "")
-                if gname not in ("commands", "prompts", "requests"):
+                if gname not in containers:
                     continue
                 for st in group:
                     sid = st.get("id")
                     if not sid:
                         continue
-                    strip = "@$" if kind in ("graphclient", "prompter", "command") else "@"
-                    params = [(p.get("id") or "").lstrip(strip) if strip == "@$" else (p.get("id") or "")[1:] if (p.get("id") or "").startswith("@") else (p.get("id") or "")
-                              for p in st.iter(ns + "param")]
+                    strip = "@$" if kind in ("graphclient", "prompter", "command") else "@:#"
+                    params = []
+                    for p in st.iter(ns + "param"):
+                        if p.get("source") or (p.get("direction") or "Input") in ("Output", "ReturnValue") or p.get("value", "NULL") != "NULL":
+                            continue  # 서버가 채우거나 DB가 돌려주는 값은 화면 전송 대상이 아니다
+                        pid = p.get("id") or ""
+                        params.append(pid.lstrip(strip) if strip == "@$" else pid[1:] if pid[:1] in ("@", ":", "#") else pid)
                     items[sid].append({"seq": st.get("seq", "0"), "params": params, "use": st.get("use", "Y")})
                     key = (sid, st.get("seq", "0"))
                     if key in seen:
@@ -388,6 +431,8 @@ def parse_contract(path: Path, kind: str):
 
 def contract_kind(path: Path):
     ext = path.suffix.lower()
+    if path.name == "featureMeta.json":
+        return "function"
     if ext in CONTRACT_EXT:
         return CONTRACT_EXT[ext]
     if ext in (".json", ".xml"):
@@ -399,10 +444,11 @@ def contract_kind(path: Path):
     return None
 
 
-def walk(roots):
+def walk(roots, exclude=()):
+    excluded = EXCLUDED_DIRS | set(exclude)
     for root in roots:
         for p in sorted(Path(root).rglob("*")):
-            if any(part in EXCLUDED_DIRS for part in p.relative_to(root).parts[:-1]):
+            if any(part in excluded for part in p.relative_to(root).parts[:-1]):
                 continue
             if p.is_file():
                 yield Path(root), p
@@ -431,10 +477,10 @@ def module_hint(root: Path, path: Path):
     return rel[0] if len(rel) > 1 else root.name
 
 
-def collect(roots):
+def collect(roots, exclude=()):
     screens = defaultdict(lambda: {"html": [], "js": []})
     contracts = []
-    for root, p in walk(roots):
+    for root, p in walk(roots, exclude):
         ext = p.suffix.lower()
         mod = module_hint(root, p)
         if ext in (".html", ".js") and "view" in [x.lower() for x in p.parts]:
@@ -444,7 +490,7 @@ def collect(roots):
             if kind:
                 rec = parse_contract(p, kind)
                 rec["module"] = mod
-                rec["stem"] = p.stem
+                rec["stem"] = p.parent.name if p.name == "featureMeta.json" else p.stem
                 rec["project_dir"] = project_hint(p)
                 contracts.append(rec)
     return screens, contracts
@@ -470,7 +516,7 @@ def analyze_screen(key, files, contracts):
     page = ScreenHtml()
     if html_text:
         page.feed(html_text)
-    js = parse_js(js_text, sid) if js_text else {"object": None, "hooks": [], "events": [], "transactions": {}, "actions": [], "directs": [], "methods": []}
+    js = parse_js(js_text, sid) if js_text else {"object": None, "hooks": [], "events": [], "transactions": {}, "actions": [], "directs": [], "methods": [], "direct_ids": [], "accessor_ids": []}
     if js_text and js["object"] and js["object"] != sid:
         add("WARN", "OBJECT_NAME", f"JS 객체 ${js['object']}가 파일명 {sid}와 다르다")
     if js_text and not js["object"]:
@@ -542,19 +588,25 @@ def analyze_screen(key, files, contracts):
         for outp in tx["outputs"]:
             row["outputs"].append(outp)
             if outp["dataFieldID"] and (page.controls or page.stores or page.forms) and outp["dataFieldID"] not in datafields:
-                add("ERROR", "OUTPUT_TARGET", f"{fid}: 출력 dataFieldID '{outp['dataFieldID']}'에 해당하는 컨트롤/syn_data가 HTML에 없다(런타임 Output Mapping 오류)")
+                form = outp["type"] == "Form"
+                add("WARN" if form else "ERROR", "OUTPUT_TARGET", f"{fid}: 출력 dataFieldID '{outp['dataFieldID']}'에 해당하는 컨트롤/syn_data가 HTML에 없다"
+                    + ("(Form 출력은 오류 없이 값이 버려진다)" if form else "(런타임 Output Mapping 오류)"))
         svc = services.get(fid)
         if cands and svc is None:
-            add("ERROR", "NO_SERVICE", f"{fid}: .txn Services에 ServiceID '{fid}'가 없다")
+            mapping_only = fid in js["accessor_ids"] and fid not in js["actions"]
+            add("INFO" if mapping_only else "ERROR", "NO_SERVICE", f"{fid}: .txn Services에 ServiceID '{fid}'가 없다"
+                + (" (setterValue/getterValue 바인딩 전용 정의로 보인다)" if mapping_only else ""))
         if svc:
             ctype = svc.get("CommandType", "D")
             row["commandType"] = ctype
             ci, co = svc.get("Inputs") or [], svc.get("Outputs") or []
             if ci and len(ci) != len(tx["inputs"]):
                 add("ERROR", "INPUT_COUNT", f"{fid}: .txn Inputs {len(ci)}개와 화면 inputs {len(tx['inputs'])}개가 다르다")
-            visible = len([o for o in co if not ((o.get("BaseFieldRelation") or {}).get("DisposeResult") is True)])
-            if co and visible != len(tx["outputs"]):
-                add("ERROR", "OUTPUT_COUNT", f"{fid}: .txn Outputs {len(co)}개(DisposeResult 제외 {visible}개)와 화면 outputs {len(tx['outputs'])}개가 다르다")
+            disposed = len([o for o in co if (o.get("BaseFieldRelation") or {}).get("DisposeResult") is True])
+            additions = len([o for o in co if o.get("Type") == "Addition"])
+            visible = len(co) - disposed - additions + (1 if additions else 0)
+            if co and not any(o.get("Type") == "Dynamic" for o in co) and visible != len(tx["outputs"]):
+                add("ERROR", "OUTPUT_COUNT", f"{fid}: .txn Outputs {len(co)}개(응답 {visible}개)와 화면 outputs {len(tx['outputs'])}개가 다르다")
             target = "dbclient" if ctype == "D" else "function" if ctype == "F" else "command" if ctype == "C" else \
                 "graphclient" if ctype == "G" else "prompter" if ctype == "P" else None
             if target:
@@ -575,8 +627,10 @@ def analyze_screen(key, files, contracts):
                 else:
                     sent = {f.lower() for i in row["inputs"] for f in i["fields"]}
                     pset = {p.lower() for p in params}
-                    miss = sorted(p for p in pset if p not in sent and p not in IMPLICIT_PARAMS and not p.startswith("$"))
-                    if miss and not sent and row["inputs"]:
+                    miss = sorted(p for p in pset if p not in sent and p not in IMPLICIT_PARAMS and not p.startswith(("$", "#")))
+                    if miss and not sent and row["inputs"] and fid in js["direct_ids"] and fid not in js["actions"]:
+                        add("INFO", "DIRECT_ONLY", f"{fid}: transactionDirect가 입력을 직접 만든다. inputObjects와 SQL 파라미터를 직접 대조한다")
+                    elif miss and not sent and row["inputs"]:
                         add("WARN", "NO_INPUT_FIELDS", f"{fid}: SQL 파라미터 {', '.join(miss)}가 있으나 belongID에 {fid}를 포함한 전송 필드가 화면에 없다")
                     elif miss and sent:
                         add("INFO", "PARAM_NOT_SENT", f"{fid}: SQL 파라미터 {', '.join(miss)}는 belongID로 전송되는 화면 필드에 없다(서버 변수/기본값일 수 있음)")
@@ -676,6 +730,7 @@ def main(argv=None):
     ap.add_argument("--root", action="append", default=None, help="탐색할 프로젝트 루트(여러 번 지정 가능). 기본값은 현재 폴더")
     ap.add_argument("--screen", action="append", default=[], help="점검할 화면/거래 ID. 생략하면 --list 와 같다")
     ap.add_argument("--module", default="", help="경로(모듈 폴더명)에 이 문자열이 포함된 항목만")
+    ap.add_argument("--exclude", action="append", default=[], help="추가로 제외할 폴더 이름(여러 번). 계약·화면 복사본 폴더 등")
     ap.add_argument("--list", action="store_true", help="발견한 화면 ID 목록만 출력")
     ap.add_argument("--json", action="store_true", help="JSON으로 출력")
     ap.add_argument("--fail-on", choices=("ERROR", "WARN", "never"), default="never", help="해당 수준 이상이 있으면 종료 코드 1")
@@ -687,7 +742,7 @@ def main(argv=None):
         if not r.is_dir():
             print(f"루트 폴더가 없다: {r}", file=sys.stderr)
             return 2
-    screens, contracts = collect(roots)
+    screens, contracts = collect(roots, args.exclude)
     keys = [k for k in screens if args.module.lower() in k[0].lower()]
     if args.list or not args.screen:
         for k in sorted(keys):
