@@ -51,7 +51,7 @@ HandStack 솔루션의 `1.WebHost/ack/Settings` localhost 프리셋은 실행 �
 | `.staging.json` | `https://staging.example.com` | `S` |
 | `.production.json` | `https://app.example.com` | `P` |
 
-데이터베이스 호스트처럼 웹 URL이 아닌 값은 바꾸지 않습니다. ack 런타임은 `D`, `S`, `P`만 지원하므로 test 프리셋은 `D`를 사용합니다.
+데이터베이스 호스트처럼 웹 URL이 아닌 값은 바꾸지 않습니다. ack 런타임은 `D`(Development), `S`(Staging), `P`(Production), `T`(Test)를 지원하며, 그 밖의 값은 `D`로 처리합니다. test 프리셋은 `T`를 사용합니다.
 
 ```bash
 handstack configuration --ack=C:/projects/handstack77/handstack/1.WebHost/build/handstack/app/ack --appsettings=ack.development.json
