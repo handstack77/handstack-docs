@@ -6,6 +6,8 @@
 		<RootNamespace>qrame_docs</RootNamespace>
 	</PropertyGroup>
 	<ItemGroup>
+		<!-- static의 예제 .cs와 build에 복사된 사본은 사이트 호스트의 소스가 아닙니다. -->
+		<Compile Remove="static/**;build/**" />
 		<!-- MCP 서버는 실행에 필요한 파일(bin, src, package.json, node_modules)만 배포합니다. 테스트와 문서는 제외합니다. -->
 		<Content Remove="mcp/**" />
 		<None Remove="mcp/**" />
