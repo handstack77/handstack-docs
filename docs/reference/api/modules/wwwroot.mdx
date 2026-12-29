@@ -73,6 +73,12 @@ POST 요청은 다음처럼 `Content-Type: application/json`과 사용자 정보
 }
 ```
 
+## 화면 계약 경로와 접속 주소
+
+`wwwroot` 모듈은 `ContractBasePath` 아래에서 현재 애플리케이션의 `ApplicationID`와 같은 이름의 폴더를 찾습니다. 이 폴더가 있으면 `ContractRequestPath`를 URL의 시작 경로로 사용합니다.
+
+예를 들어 `ApplicationID`가 `HDS`이고 `ContractRequestPath`가 `view`이면 `contracts/wwwroot/HDS/TST/TST010.html`의 요청 경로는 `/view/TST/TST010.html`입니다. 화면이 열리지 않으면 실행 중인 서버의 설정과 [계약 파일 위치](/docs/reference/식별자와-파일-경로)를 함께 확인하세요.
+
 ## 공통 파일 카탈로그
 
 `module.json`에서 카탈로그 경로를 지정합니다.

@@ -5,5 +5,5 @@
     "noEmit": true
   },
   "include": ["src", "docusaurus.config.ts", "sidebars.ts"],
-  "exclude": ["node_modules", "build", "publish", "bin", "obj", "static"]
+  "exclude": ["node_modules", "build", "publish", "bin", "obj", "static", "temp"]
 }

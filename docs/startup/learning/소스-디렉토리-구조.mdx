@@ -4,15 +4,15 @@ sidebar_position: 10
 
 # 소스 디렉토리 구조
 
-HandStack 디렉토리는 다음을 의미합니다. 이외에도 업무에 따라 추가적으로 하위 디렉토리가 실시간으로 생성됩니다.
+HandStack 설치 경로(`%HANDSTACK_HOME%`)의 주요 디렉터리는 다음과 같습니다.
 
-* app: HandStack 서버 실행 프로그램이 있습니다. Windows, Linux, macOS를 지원하며, 기본 포트로 8421을 사용합니다
+* app: HandStack 서버 실행 프로그램이 있습니다. Windows, Linux, macOS를 지원하며, 기본 포트로 8421을 사용합니다.
 * contracts: 비즈니스 앱에 필요한 프론트엔드, 백엔드에 대한 모든 설정과 소스가 있습니다.
-* modules: HandStack 필수 기능 제공을 위한 .NET Core 기반 공식 모듈 들이 있습니다.
+* modules: HandStack의 주요 기능을 제공하는 .NET 모듈이 있습니다.
 
 ### 비즈니스 앱에 필요한 모든 설정과 소스
 
-Visual Studio Code 또는 Nodepad++ 와 같은 편집기를 실행하여 작업 디렉토리로 `%HANDSTACK_HOME%\contracts` 를 열면 다음과 같은 5개의 디렉토리가 있으며 다음과 같은 파일들이 있습니다.
+Visual Studio Code나 Notepad++에서 `%HANDSTACK_HOME%\contracts`를 열면 다음과 같은 계약 디렉터리를 확인할 수 있습니다.
 
 |디렉토리|설명|
 |---|---|
@@ -22,7 +22,7 @@ Visual Studio Code 또는 Nodepad++ 와 같은 편집기를 실행하여 작업 
 |transact|거래 요청 검증 및 접근 제어 관리와 요청 정보를 dbclient, function 등등 module로 라우팅 기능 관리|
 |wwwroot|웹 공통 static assets 및 화면 단위 소스 호스팅 관리|
 
-> 각 디렉토리내의 구조는 다음의 규칙을 가지고 있습니다 프로그램 ID > 프로젝트 ID > 파일 ID
+> 화면 계약은 애플리케이션 ID → 프로젝트 ID → 화면 파일 순으로 배치합니다. 아래 트리는 일부 파일만 보여 줍니다.
 
 ```bash
 %HANDSTACK_HOME%\contracts
@@ -75,9 +75,8 @@ Visual Studio Code 또는 Nodepad++ 와 같은 편집기를 실행하여 작업 
 │              SQS010.json
 │              
 └─wwwroot
-    │  index.html
-    │  
-    └─TST
+    └─HDS
+        └─TST
             CSF010.html
             CSF010.js
             JSF010.html
@@ -94,14 +93,14 @@ Visual Studio Code 또는 Nodepad++ 와 같은 편집기를 실행하여 작업 
             SQS010.js
 ```
 
-wwwroot 디렉토리의 소스를 웹 브라우저에서 테스트 할 수 있습니다. (MSSQL, Oracle, MariaDB, PostgreSQL 데이터베이스 거래 테스트는 환경에 따라 오류가 발생합니다.)
+기본 설정에서 ack를 실행하면 브라우저에서 다음 예제를 열 수 있습니다. `HDS`는 화면 계약의 루트로 사용하므로 URL에는 넣지 않습니다. SQL Server, Oracle, MariaDB, PostgreSQL 예제는 해당 데이터베이스 연결을 먼저 구성하세요.
 
 * [C# 함수 거래 테스트](http://localhost:8421/view/TST/CSF010.html)
 * [Node.js 함수 거래 테스트](http://localhost:8421/view/TST/JSF010.html)
 * [SQLite 데이터베이스 거래 테스트](http://localhost:8421/view/TST/SLT010.html)
-* ~~[MariaDB 데이터베이스 거래 테스트](http://localhost:8421/view/TST/MYS010.html)~~
-* ~~[Oracle 데이터베이스 거래 테스트](http://localhost:8421/view/TST/ORA010.html)~~
-* ~~[PostgreSQL 데이터베이스 거래 테스트](http://localhost:8421/view/TST/PGS010.html)~~
-* ~~[SqlServer 데이터베이스 거래 테스트](http://localhost:8421/view/TST/SQS010.html)~~
+* [MariaDB 데이터베이스 거래 테스트](http://localhost:8421/view/TST/MYS010.html)
+* [Oracle 데이터베이스 거래 테스트](http://localhost:8421/view/TST/ORA010.html)
+* [PostgreSQL 데이터베이스 거래 테스트](http://localhost:8421/view/TST/PGS010.html)
+* [SQL Server 데이터베이스 거래 테스트](http://localhost:8421/view/TST/SQS010.html)
 
-> **MSSQL, Oracle, MariaDB, PostgreSQL 데이터베이스**에 서버 시간과 서버명을 조회하는 거래 테스트에 필요한 환경을 구성하려면 [docker 기반 개발용 데이터베이스 설치하기](/docs/startup/handsonlab/docker-기반-개발용-데이터베이스-설치하기) 문서를 참고하세요.
+> 서버 시간과 서버 이름을 조회하는 예제의 데이터베이스를 준비하려면 [docker 기반 개발용 데이터베이스 설치하기](/docs/startup/handsonlab/docker-기반-개발용-데이터베이스-설치하기) 문서를 참고하세요.

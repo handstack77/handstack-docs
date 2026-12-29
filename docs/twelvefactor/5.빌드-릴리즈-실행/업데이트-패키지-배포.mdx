@@ -30,14 +30,16 @@ description: publish 산출물에서 업데이트 ZIP을 만들고 deploy 호스
 handstack/
 ├─ app/            ack 실행 파일
 ├─ assemblies/     공통 인프라 DLL
-├─ modules/        dbclient, function, logger, repository, transact, wwwroot …
-├─ tools/          handstack(CLI), updater, publish-package …
-├─ contracts/
+├─ modules/        apibridge, dbclient, function, logger, repository, transact, wwwroot …
+├─ tools/          handstack(CLI), updater, ports …
+├─ contracts/      모듈 빌드 후 원본 폴더가 있는 경우
 ├─ install.*
 └─ THIRD-PARTY-NOTICES.md
 ```
 
 - 현재 `publish.ps1`은 `agent`, `deploy`, `forbes` 게시 구간이 주석 처리되어 있어 기본 산출물에는 `hosts/`가 없습니다. 이 호스트들은 `dotnet publish`로 따로 게시하세요.
+- `publish-package`는 `publish.ps1` 산출물과 GitHub 릴리스 ZIP에 포함되지 않습니다. 소스 루트에서 `./build.ps1`로 빌드한 뒤 `HANDSTACK_HOME/tools/publish-package/`의 실행 파일을 사용하세요.
+- GitHub 릴리스 ZIP에 루트 `contracts/`가 없으면 `modules/<모듈>/Contracts/`를 확인하세요. `ack`는 시작할 때 `IsCopyContract`가 켜진 모듈의 계약을 루트 `contracts/`로 복사합니다.
 - 게시 스크립트는 대상 publish 폴더와 `HANDSTACK_HOME/contracts`를 **먼저 삭제**한 뒤 만듭니다. 운영 홈이 아닌 격리된 홈에서 실행하세요.
 - `publish-package`가 스캔하는 영역은 `app`, `assemblies`, `hosts`, `tools`, `modules` 다섯 곳뿐입니다. `contracts/`, 루트의 `install.*`, `THIRD-PARTY-NOTICES.md`는 표준 업데이트 ZIP에 **포함되지 않습니다**.
 

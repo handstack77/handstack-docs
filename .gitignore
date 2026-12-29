@@ -4,6 +4,7 @@
 # Production
 /build
 /publish
+/temp/
 
 # Generated files
 .docusaurus
