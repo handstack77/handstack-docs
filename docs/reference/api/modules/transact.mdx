@@ -120,7 +120,7 @@ ApplicationID|ProjectID|CommandType|Environment
 | `EnforceServerEnvironment` | 기본 `false`. `true`이면 요청 `environment`가 서버 실행 환경과 다른 거래를 거부합니다. 시작할 때 `AvailableEnvironment`와 `RoutingCommandUri` 키의 환경이 어긋나면 경고 로그를 남깁니다. |
 | `RoutingCommandUri` | CommandType과 환경별 실행 모듈 URL입니다. |
 | `IsValidationRequest` | 분산 캐시 기반 요청 검증 사용 여부입니다. |
-| `UseApiAuthorize` | API 인증 토큰 검사 사용 여부입니다. |
+| `UseApiAuthorize` | API 인증 토큰과 계약의 역할·정책 검사 사용 여부입니다. `module.json` 기본값은 `false`, 운영 예시 `ack.transact.production.json`은 `true`입니다. |
 | `IsCodeDataCache`, `CodeDataCacheTimeout` | 코드/기초 데이터 캐시 설정입니다. |
 | `IsTransactAggregate`, `IsTransactAggregateRolling` | 거래 집계 저장과 롤링 방식입니다. |
 | `IsLogServer`, `LogServerUrl`, `ModuleLogFilePath` | 거래 로그를 로그 서버로 보낼지 정합니다. `IsLogServer=false`이면 `ModuleLogFilePath`(기본값 `transaction.log`)의 파일에 일 단위로 기록합니다. |
