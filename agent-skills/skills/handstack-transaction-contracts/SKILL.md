@@ -37,7 +37,7 @@ description: HandStack transact 거래 계약(.txn, 문서 예제는 .json)을 �
 - **결과 집합 순서가 계약**이다. `SELECT` 순서 = 화면 `outputs` 순서. `Exception`처럼 보조 출력을 추가하면 뒤의 인덱스가 모두 바뀐다.
 - **생성/복사 파일 구분**: 서버 배포 폴더의 복사본이 아니라 소스 저장소의 원본을 수정한다. 빌드가 계약을 덮어쓰는 구조면 어떤 쪽이 원본인지 먼저 확인한다.
 - 실행 계약은 D가 `handstack-dbclient-contracts`다. 다른 실행 계약(F/C/G/P/A)과 저장소는 각각 `handstack-function-contracts`, `handstack-external-contracts`, `handstack-prompt-contracts`, `handstack-apibridge-server`를 사용한다. 여러 거래를 서버에서 순서대로 엮고 단계 결과를 검증하는 `CommandType W`(`WorkflowSteps`)는 `handstack-workflow-contracts`다.
-- 출력 가공(`Maskings`·`ValidateRules`·`FallbackTransaction`)과 인증 판정 세부는 문서 `reference/거래-계약-명세`의 "출력 가공"·"접근 제어". 권한 판정은 소스상 `Roles`·`Policys`·`TransactionTokens`가 OR로 결합되고 미지정 항목이 통과로 시작하므로, 역할 제한은 반드시 실제 거부 테스트로 확인한다.
+- 출력 가공(`Maskings`·`ValidateRules`·`FallbackTransaction`)과 인증 판정 세부는 문서 `reference/거래-계약-명세`의 "출력 가공"·"접근 제어". BearerToken 권한 판정은 계약에 지정한 `Roles`·`Policys` 중 하나 또는 `TransactionTokens`가 맞아야 통과하고, 서버 `UseApiAuthorize`가 `false`이면 검사하지 않으므로 역할 제한은 반드시 실제 거부 테스트로 확인한다.
 
 ## 문서 확인
 
