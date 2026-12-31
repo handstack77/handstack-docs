@@ -20,7 +20,7 @@
 
 - 값이 이미 채워진 기존 계약을 그대로 둔다. 빈 `Inputs`/`Outputs`를 미구현으로 보고 일괄로 채우지 않는다.
 - `AccessScreenID`를 생략하면 자기 `TransactionID`와 같은 화면만 호출할 수 있다. 팝업·코드도움·셸 화면이 호출하면 `요청 가능화면 거래 매핑 정보 확인 필요`가 난다. 개발 설정의 `PublicTransactions: *`는 이 검사를 사실상 열어 두므로 운영에 가져가지 않는다.
-- **권한 판정**은 소스상 `Roles`·`Policys`·`TransactionTokens`가 OR로 결합되고 미지정 항목은 통과 상태로 시작한다. `Roles`만 지정한 서비스는 역할이 맞지 않아도 거부되지 않는 것으로 읽힌다. `AuthorizeMethod`에 `TransactionTokenOnly`가 있으면 요청의 거래 토큰이 `TransactionTokens`에 있을 때만 실행된다. 역할 제한에 의존하기 전에 권한 없는 계정으로 실제 거부되는지 테스트한다.
+- **권한 판정**은 BearerToken 사용자 기준으로 계약에 지정한 `Roles`·`Policys` 중 하나라도 맞거나 거래 토큰이 `TransactionTokens`에 있어야 통과한다. 미지정 항목은 판정에서 빠지고, `Roles`·`Policys`가 모두 비면 로그인한 사용자를 허용한다. 서버 `UseApiAuthorize`가 `false`이면 검사하지 않는다. `AuthorizeMethod`에 `TransactionTokenOnly`가 있으면 요청의 거래 토큰이 `TransactionTokens`에 있을 때만 실행된다. 역할 제한에 의존하기 전에 권한 없는 계정으로 실제 거부되는지 테스트한다.
 - 클라이언트 옵션(`authorize`, `commandType` 등)은 계약을 대체하지 않는다. 서버 `IsAllowDynamicRequest`가 `true`이면 공개 거래에서 계약 없는 서비스가 합성될 수 있으므로 운영에서는 `false`로 둔다.
 - `BearerFields`는 현재 컨트롤러가 참조하지 않는다. 토큰 변수는 `Variable`이 `$이름`으로 주입한다.
 - `IgnoreResult: true`인 입력의 statement를 `NonQuery`로 바꾸지 않는다(후속 `BaseFieldMappings`가 마지막 행을 쓴다).
