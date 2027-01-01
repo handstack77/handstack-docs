@@ -45,8 +45,10 @@ description: 실제 업무 흐름을 갖춘 데모 모듈을 실행하고, 데�
 2. 데모 모듈을 포함해 `ack`를 실행합니다.
 
     ```powershell
-    dotnet run --project 1.WebHost/ack/ack.csproj -- --port=8421 --modules=wwwroot,transact,dbclient,function,repository,logger,demo,erp
+    & "$env:HANDSTACK_HOME\app\ack.exe" --port=8421 --modules=wwwroot,transact,dbclient,function,repository,logger,demo,erp
     ```
+
+    명령 프롬프트(`cmd`)에서는 `"%HANDSTACK_HOME%\app\ack.exe"`, Linux와 macOS에서는 `dotnet "$HANDSTACK_HOME/app/ack.dll"` 뒤에 같은 옵션을 붙입니다. 소스 폴더에서 `dotnet run`으로 실행하면 `HANDSTACK_HOME/modules`의 데모를 찾지 못합니다.
 
     `--modules`는 기본 모듈 목록을 **대체**합니다. 데모에 필요한 모듈도 함께 적어야 합니다.
 

@@ -20,7 +20,7 @@ WMS에는 외부 프로그램을 실행하는 `command` 모듈이 더 필요합�
 
 ```powershell
 ./6.Demo/build.ps1 wms
-dotnet run --project 1.WebHost/ack/ack.csproj -- --port=8421 --modules=wwwroot,transact,dbclient,function,command,repository,logger,demo,erp,wms
+& "$env:HANDSTACK_HOME\app\ack.exe" --port=8421 --modules=wwwroot,transact,dbclient,function,command,repository,logger,demo,erp,wms
 ```
 
 운송 예약을 해 보려면 다른 터미널에서 운송사 모의 서버도 실행합니다. 운송사 시스템을 흉내 내는 작은 Node.js 프로그램입니다.

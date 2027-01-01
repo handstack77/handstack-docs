@@ -17,7 +17,7 @@ description: 작업지시, 생산 실적, 설비, 품질을 다루는 MES 데모
 MES는 설비 API 서버를 쓰므로 모듈 목록에 `apibridge`와 `mes`를 추가합니다.
 
 ```powershell
-dotnet run --project 1.WebHost/ack/ack.csproj -- --port=8421 --modules=wwwroot,transact,dbclient,function,repository,logger,apibridge,demo,erp,mes
+& "$env:HANDSTACK_HOME\app\ack.exe" --port=8421 --modules=wwwroot,transact,dbclient,function,repository,logger,apibridge,demo,erp,mes
 ```
 
 `erp`는 빼도 됩니다. 있으면 ERP 수주를 생산 요청으로 가져올 수 있습니다. 서버가 켜지면 `http://localhost:8421/view/DMO/DMO000.html`의 MES 카드에서 **표본 데이터 초기화**를 실행합니다. MES 테이블을 모두 지우고 다시 만드는 작업입니다.

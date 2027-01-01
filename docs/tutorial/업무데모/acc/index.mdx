@@ -19,7 +19,7 @@ description: 전표 승인, 월 마감, 재무제표를 다루는 회계 데모�
 
 ```powershell
 ./6.Demo/build.ps1
-dotnet run --project 1.WebHost/ack/ack.csproj -- --port=8421 --modules=wwwroot,transact,dbclient,function,repository,logger,demo,erp,acc
+& "$env:HANDSTACK_HOME\app\ack.exe" --port=8421 --modules=wwwroot,transact,dbclient,function,repository,logger,demo,erp,acc
 ```
 
 ## 학습 경로

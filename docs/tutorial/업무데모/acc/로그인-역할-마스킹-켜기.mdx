@@ -54,7 +54,7 @@ description: 개발 서버에서 로그인 검사와 마스킹을 켜고, 역할
 
     ```powershell
     $env:AppSettings__IsEnabledDevAutoSignIn = 'true'
-    dotnet run --project 1.WebHost/ack/ack.csproj -- --port=8421 --modules=wwwroot,transact,dbclient,function,repository,logger,demo,erp,acc
+    & "$env:HANDSTACK_HOME\app\ack.exe" --port=8421 --modules=wwwroot,transact,dbclient,function,repository,logger,demo,erp,acc
     ```
 
 설정 항목의 전체 설명은 [transact 모듈 설정](/docs/reference/api/modules/transact)과 [개발용 테스트 계정 자동 로그인](/docs/reference/api/ack-프로그램#개발용-테스트-계정-자동-로그인)에서 확인합니다.

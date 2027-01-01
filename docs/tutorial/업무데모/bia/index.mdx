@@ -20,7 +20,7 @@ description: 업무 이벤트를 모아 지표, 분석, 월간 보고서를 만�
 이미 실행 중인 `ack`를 중지하고, 모듈 목록에 `bia`와 `prompter`를 추가해 다시 시작합니다.
 
 ```powershell
-dotnet run --project 1.WebHost/ack/ack.csproj -- --port=8421 --modules=wwwroot,transact,dbclient,function,repository,logger,prompter,demo,erp,bia
+& "$env:HANDSTACK_HOME\app\ack.exe" --port=8421 --modules=wwwroot,transact,dbclient,function,repository,logger,prompter,demo,erp,bia
 ```
 
 `http://localhost:8421/view/DMO/DMO000.html`에서 ERP와 BI의 **표본 데이터 초기화**를 차례로 누릅니다. ERP를 먼저 해야 ERP의 출하 실적이 BI에 들어옵니다.
