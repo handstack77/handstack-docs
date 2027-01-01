@@ -1,0 +1,158 @@
+---
+sidebar_position: 5
+description: 파일 끌어다 놓기 컨트롤로 사진을 저장하고, command 모듈로 외부 프로그램을 실행해 바코드 라벨을 만듭니다.
+---
+
+# 검수 사진과 로트 라벨
+
+`WMS021`은 화면 밖의 두 가지를 다룹니다. 사진은 파일 저장소에 두고, 라벨은 서버에서 다른 프로그램을 실행해 만듭니다.
+
+## 사진 끌어다 놓기
+
+`WMS021.html`에는 태그 하나가 전부입니다.
+
+```html
+<syn_filedropzone id="fdzPhoto"
+    syn-events="['uploadSuccess', 'uploadError', 'fileRejected']"
+    syn-options="{repositoryID: 'WMSLM01', height: '160px', placeholder: '사진이나 PDF를 끌어다 놓거나 눌러서 선택하세요', controlText: '검수 사진'}"></syn_filedropzone>
+```
+
+허용 확장자, 개수, 크기는 화면에 적지 않습니다. `repositoryID`가 가리키는 `Contracts/repository/HDS/WMS/storage.json`에서 읽습니다. 서버도 같은 설정으로 다시 검사하므로 화면과 서버의 기준이 어긋나지 않습니다.
+
+```json
+"UploadExtensions": "jpg;jpeg;png;pdf",
+"UploadCount": 5,
+"UploadSizeLimit": 5242880,
+```
+
+### 어느 입고의 사진인지 연결하기
+
+파일은 `DependencyID`로 업무 데이터와 연결됩니다.
+
+```js
+await syn.uicontrols.$filedropzone.whenReady('fdzPhoto');
+await syn.uicontrols.$filedropzone.load('fdzPhoto', $this.prop.inbound.PhotoKey);
+```
+
+`load`는 그 키의 파일 목록을 보여 주고, 이후에 올리는 파일도 같은 키로 저장합니다. 서버 설정을 읽어 오기 전에는 컨트롤이 준비되지 않았으므로 `whenReady`를 먼저 기다립니다.
+
+입고 번호 대신 `PhotoKey`라는 임의의 값을 쓴 이유가 있습니다. 표본 데이터를 초기화하면 `IB날짜-001`이 다시 만들어집니다. 번호로 연결했다면 지난번에 올린 사진이 새 입고에 붙어 나옵니다. **다시 쓰일 수 있는 번호는 연결 키로 쓰지 않습니다.**
+
+모든 옵션과 이벤트는 [FileDropZone](/docs/startup/learning/uicontrols/file-drop-zone)에서 확인합니다.
+
+## 외부 프로그램으로 라벨 만들기
+
+라벨은 `label.mjs`라는 Node.js 프로그램이 SVG로 출력합니다. 먼저 터미널에서 직접 실행해 봅니다.
+
+```powershell
+cd 6.Demo/wms/Contracts/command/HDS/WMS
+node label.mjs LT20270101-001 "RM-030 센서 케이스" "310 EA" > label.svg
+```
+
+`label.svg`를 브라우저로 열면 라벨이 보입니다. 확인한 파일은 지웁니다. HandStack은 이 프로그램을 고치지 않고 거래로 바꿔 줍니다.
+
+### 명령 계약
+
+`Contracts/command/HDS/WMS/WMS021.xml`에 실행 방법을 적습니다.
+
+```xml
+<command id="GC01" seq="0" use="Y" timeout="10" desc="Code 128 바코드 라벨을 SVG로 출력">
+    <executable>node</executable>
+    <arguments>label.mjs {#Barcode} {#Title} {#Detail}</arguments>
+    <workingDirectory>../contracts/command/HDS/WMS</workingDirectory>
+    <successExitCodes>0</successExitCodes>
+    <param id="@Barcode" type="String" length="30" value="NULL" required="Y" />
+    <param id="@Title" type="String" length="100" value="" />
+    <param id="@Detail" type="String" length="100" value="" />
+</command>
+```
+
+- 실행 파일은 계약에 고정되어 있습니다. 화면은 **값만** 보낼 수 있고 무엇을 실행할지는 정하지 못합니다.
+- `{#Title}`은 값을 따옴표로 감싸고 안의 따옴표를 이스케이프합니다. `{@Title}`은 그대로 끼워 넣으므로, 값에 공백이나 따옴표가 있으면 인자가 나뉩니다. 사용자나 데이터에서 온 값에는 항상 `{#이름}`을 씁니다.
+- 셸을 거치지 않으므로 `;`이나 `&&`는 명령이 아니라 글자입니다.
+- `timeout`이 지나면 프로세스를 종료합니다.
+
+작업 폴더는 `ack`가 실행되는 폴더를 기준으로 합니다.
+
+### 결과 읽기
+
+거래 계약에서는 `CommandType`을 `C`로 둡니다. 결과는 `FormData0`에 담깁니다.
+
+| 필드 | 내용 |
+|---|---|
+| `ExitCode` | 프로그램의 종료 코드. `0`이면 성공 |
+| `StandardOutput` | 표준 출력. 여기서는 SVG |
+| `StandardError` | 표준 오류 |
+
+나머지 필드는 [command 모듈](/docs/reference/api/modules/command#transact-연동)에 있습니다.
+
+## 서버가 조회한 값만 인쇄하기
+
+화면이 바코드와 품목명을 보내 라벨을 만들면, 브라우저에서 값을 바꿔 가짜 라벨을 만들 수 있습니다. `GW01` 워크플로는 입고 번호만 받고 나머지는 서버가 조회합니다.
+
+| `StepID` | 실행 | 하는 일 |
+|---|---|---|
+| `data` | `GD02` (SQL) | 로트와 품목을 조회하고, 바코드가 비어 있으면 중단 |
+| `label` | `GC01` (명령) | 조회한 값을 `InputMappings`로 받아 실행하고 `ExitCode`를 확인 |
+
+```json
+"InputMappings": [
+    { "SourceStepID": "data", "SourceFieldID": "Barcode", "TargetFieldID": "Barcode", "TargetInputIndex": 0, "Required": true }
+]
+```
+
+매핑은 화면이 보낸 같은 이름의 값을 덮어씁니다. 거래 점검은 `Barcode: 'FORGED'`를 함께 보내고 라벨에 나타나지 않는지 확인합니다.
+
+화면은 받은 SVG를 `<img>`의 `data:` 주소로 보여 줍니다. HTML에 직접 넣지 않으면 SVG 안에 스크립트가 섞이더라도 실행되지 않습니다.
+
+## 실습: 라벨에 공급사 넣기
+
+값 하나가 지나가는 길을 모두 고쳐 봅니다.
+
+1. **조회**: `dbclient/HDS/WMS/WMS021.xml`의 `GD02`에서 `AS Detail` 다음 줄에 열을 추가하고, 마지막 조인 뒤에 거래처를 연결합니다. 앞 줄 끝의 세미콜론은 새 마지막 줄로 옮깁니다.
+
+    ```sql
+    , '공급사 ' || COALESCE(P.PartnerName, '자체 생산') AS Footer
+    ```
+
+    ```sql
+    LEFT OUTER JOIN DMO_Partner P ON P.PartnerCode = B.PartnerCode;
+    ```
+
+2. **명령**: `command/HDS/WMS/WMS021.xml`의 인자 끝에 `{#Footer}`를 붙이고 파라미터를 추가합니다.
+
+    ```xml
+    <param id="@Footer" type="String" length="100" value="" />
+    ```
+
+3. **연결**: `transact/HDS/WMS/WMS021.json`에서 `GW01`의 `label` 단계에 매핑을 추가합니다.
+
+    ```json
+    { "SourceStepID": "data", "SourceFieldID": "Footer", "TargetFieldID": "Footer", "TargetInputIndex": 0, "Required": true }
+    ```
+
+4. **출력**: `label.mjs`에서 인자를 하나 더 받고, 바코드 번호를 출력하는 `<text>` 다음 줄에 추가합니다.
+
+    ```js
+    const [barcode = '', title = '', detail = '', footer = ''] = process.argv.slice(2);
+    ```
+
+    ```text
+    <text x="${width / 2}" y="177" text-anchor="middle" font-size="11">${escapeXml(footer)}</text>
+    ```
+
+빌드하고 서버를 다시 시작해 라벨을 만들면 맨 아래에 공급사가 나옵니다. 출고 라벨(`WMS031`)은 같은 프로그램을 쓰지만 `{#Footer}`를 보내지 않으므로 그대로입니다.
+
+### 막히면
+
+| 증상 | 확인할 것 |
+|---|---|
+| “라벨을 만들지 못했습니다” 또는 실행 오류 | `ack`를 실행한 계정에서 `node --version`이 되는지 확인합니다. 서비스로 실행하면 사용자 `PATH`와 다를 수 있습니다. |
+| 거래를 처리할 모듈이 없다고 나온다 | `--modules`에 `command`가 있는지 확인합니다. |
+| 공급사가 비어 있다 | 매핑의 `SourceFieldID`, SQL의 별칭, `<param>`의 이름이 모두 `Footer`인지 확인합니다. |
+
+## 직접 확인
+
+제목이 `" ; echo "x" \`인 라벨을 만들면 어떻게 될까요? `scenario.mjs`에서 이 값을 쓰는 점검을 찾아 결과를 확인하고, `{#Title}`을 `{@Title}`로 바꾸면 무엇이 달라질지 예상해 보세요.
+
+다음: [오래된 로트부터 할당하기](/docs/tutorial/업무데모/wms/오래된-로트부터-할당하기)
