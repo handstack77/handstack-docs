@@ -1,0 +1,103 @@
+---
+sidebar_position: 4
+description: Node.js 함수로 예측 방법을 비교하고, 워크플로로 판매 이력 조회와 결과 저장을 잇습니다.
+---
+
+# 수요 예측 함수 만들기
+
+판매량이 꾸준히 늘어나는 제품과 들쭉날쭉한 제품에는 서로 다른 예측 방법이 맞습니다. 여러 방법을 지난 자료에 적용해 보고 오차가 가장 작은 것을 고르는 함수를 만듭니다.
+
+## 함수는 계산만 맡기
+
+**예측 계산**은 `SCM010`의 워크플로 `UW01`을 실행합니다.
+
+```text
+history (GD01, SQL)  판매 이력 조회
+   └▶ forecast (GF01, Node.js)  방법 비교와 예측
+        └▶ save (MD02, SQL)  결과 저장
+```
+
+함수는 데이터베이스에 연결하지 않습니다. 입력이 같으면 결과도 같으므로 거래 점검에서 작은 자료를 직접 넣어 시험할 수 있습니다.
+
+## 여러 행을 단계 사이에 넘기기
+
+`GD01`은 판매 이력 36행을 SQLite의 `json_group_array`로 묶어 열 하나로 반환합니다.
+
+```sql
+SELECT json_group_array(json_object('ItemCode', H.ItemCode, 'SalesMonth', H.SalesMonth, 'Qty', H.Qty)) AS History
+FROM SCM_DemandHistory H;
+```
+
+워크플로는 이 값을 함수의 `History`로 넘기고, 함수는 `JSON.parse`로 읽습니다.
+
+```json
+"InputMappings": [
+    { "SourceStepID": "history", "SourceFieldID": "History", "TargetFieldID": "History", "Required": true }
+]
+```
+
+:::tip Grid 결과를 Node.js 함수에 바로 연결하지 않기
+워크플로에서 앞 단계의 `Grid` 결과를 Node.js 함수에 매핑하면 행 안의 필드가 비어 전달되었습니다. 이 데모처럼 JSON 문자열로 바꾸어 넘기세요.
+:::
+
+저장할 때는 반대로 `json_each`가 JSON 배열을 행으로 펼칩니다. 그래서 제품이 몇 개든 `INSERT` 한 번으로 저장합니다.
+
+## 지난 자료로 오차 재기
+
+`featureMain.js`의 `errorRate`는 4번째 달부터 마지막 달까지 “그 전 달까지만 알았다면 얼마로 예측했을까”를 반복합니다.
+
+```js
+for (let index = WARMUP_MONTHS; index < values.length; index++) {
+    if (values[index] > 0) {
+        errors.push(Math.abs(values[index] - forecast(values.slice(0, index))) / values[index]);
+    }
+}
+```
+
+예측하려는 달의 값을 `slice`로 잘라 내는 부분이 중요합니다. 정답을 포함해 계산하면 오차가 실제보다 작게 나옵니다.
+
+| 방법 | 잘 맞는 자료 |
+|---|---|
+| 3개월 이동 평균 | 큰 흐름 없이 조금씩 오르내리는 판매 |
+| 지수 평활(0.3) | 최근 값을 조금 더 반영하되 튀는 값은 누르고 싶은 판매 |
+| 추세 평활(0.5, 0.3) | 꾸준히 늘거나 줄어드는 판매 |
+
+## 오류는 `throw`로 알리기
+
+입력이 부족하면 함수에서 바로 예외를 던집니다. 메시지는 화면의 안내 창에 나옵니다.
+
+```js
+throw new Error(`${itemCode}의 판매 이력이 부족합니다. ${WARMUP_MONTHS + 1}개월 이상 필요합니다`);
+```
+
+성공했을 때만 `callback(null, 결과)`를 한 번 호출합니다. 현재 `function` 모듈이 쓰는 Node.js 연동 라이브러리에서는 `callback('오류')`로 오류를 알리면 응답을 두 번 쓰려다가 Node.js 프로세스가 종료됩니다. 같은 프로세스를 쓰는 다른 요청도 영향을 받으므로 `throw`를 쓰세요.
+
+## 실습: 예측 방법 추가
+
+최근 달일수록 가중치를 크게 주는 방법을 추가합니다.
+
+1. `Contracts/function/HDS/SCM/SCM010/featureMain.js`의 `const smoothing` 앞에 함수를 추가합니다.
+
+    ```js
+    const weightedAverage = (values) => {
+        const [first, second, third] = values.slice(-3);
+        return (first + second * 2 + third * 3) / 6;
+    };
+    ```
+
+2. `METHODS` 배열에 등록합니다.
+
+    ```js
+    { name: '최근 월 가중 평균', forecast: weightedAverage },
+    ```
+
+3. 데모를 다시 빌드하고 서버를 시작합니다.
+4. SCM 표본 데이터를 초기화하고 **예측 계산**을 누릅니다.
+
+환경 게이트웨이의 방법이 **최근 월 가중 평균**으로 바뀌고 예측이 26에서 24가 되면 성공입니다. 나머지 두 제품은 기존 방법의 오차가 더 작아 그대로입니다.
+
+## 직접 확인
+
+방법을 많이 추가할수록 지난 자료의 오차는 줄어듭니다. 그렇다고 다음 달 예측도 더 정확해진다고 말할 수 있을까요? 환경 게이트웨이의 오차가 11.0%에서 10.7%로 줄었습니다. 12개월 자료에서 이 차이를 얼마나 믿을 수 있을지 생각해 보세요.
+
+다음: [소요량 계산과 계획 확정](/docs/tutorial/업무데모/scm/소요량-계산과-계획-확정)
