@@ -1,0 +1,113 @@
+---
+sidebar_position: 6
+description: 주문 수량을 입고일이 빠른 로트부터 나누어 예약하는 SQL을 읽고, 할당 기준을 바꿔 결과를 비교합니다.
+---
+
+# 오래된 로트부터 할당하기
+
+50개가 필요한데 가장 오래된 로트에는 30개뿐입니다. 30개를 먼저 쓰고 다음 로트에서 20개를 가져와야 합니다. 이 방식을 선입선출(FIFO)이라고 합니다. 반복문으로 하나씩 빼는 대신 SQL 하나로 계산합니다.
+
+## 수직선 위에 놓고 겹치기
+
+`FG-100`의 수요 50개와 공급을 0부터 이어 붙인 구간으로 그립니다.
+
+```text
+수요   |■■■■■■■■■■■■■■■■■■■■■■■■■|                    0 ~ 50   (주문 1번 품목)
+공급   |■■■■■■■■■■■■■■■|                              0 ~ 30   (40일 전 로트, A-01-03)
+                       |■■■■■■■■■■■■■■■■■■■ ... ■|   30 ~ 120 (20일 전 로트, A-01-01)
+겹침   |<---- 30 ---->||<-- 20 -->|
+```
+
+수요 구간과 공급 구간이 **겹치는 길이**가 그 로트에서 가져올 수량입니다. 주문에 같은 품목이 두 줄이어도, 로트가 열 개여도 같은 계산으로 풀립니다.
+
+## SQL로 옮기기
+
+`WMS030.xml`의 `UD01`을 엽니다.
+
+**1. 수요 구간.** 누적 합계가 끝점이고, 거기서 자기 수량을 빼면 시작점입니다.
+
+```sql
+SUM(L.Qty) OVER W - L.Qty AS StartQty
+, SUM(L.Qty) OVER W AS EndQty
+...
+WINDOW W AS (PARTITION BY L.ItemCode ORDER BY L.LineNo)
+```
+
+**2. 공급 구간.** 예약되지 않은 수량을 같은 방법으로 쌓습니다. 어느 로트부터 쓸지는 `ORDER BY`가 정합니다.
+
+```sql
+WINDOW W AS (PARTITION BY S.ItemCode ORDER BY T.ReceivedDate, S.LotNo, C.PickOrder, S.LocationCode)
+```
+
+입고일이 같은 행이 있어도 결과가 달라지지 않도록 로트 번호와 로케이션까지 적었습니다. 순서가 정해지지 않으면 누적 합계도 정해지지 않습니다.
+
+**3. 겹침.** 두 구간이 겹치는 행만 연결하고 길이를 구합니다.
+
+```sql
+, MIN(D.EndQty, S.EndQty) - MAX(D.StartQty, S.StartQty)
+FROM Demand D
+    INNER JOIN Supply S ON S.ItemCode = D.ItemCode AND S.StartQty < D.EndQty AND D.StartQty < S.EndQty
+```
+
+**4. 걷는 순서.** 피킹 번호는 로트 순서가 아니라 로케이션의 `PickOrder`로 다시 매깁니다. 무엇을 쓸지와 어떤 순서로 걸을지는 다른 문제입니다.
+
+SQLite의 `MIN`, `MAX`는 값을 두 개 받으면 작은 값과 큰 값을 돌려줍니다. SQL Server 2022, PostgreSQL, MySQL, Oracle에서는 `LEAST`, `GREATEST`를 씁니다.
+
+## 부족하면 아무것도 예약하지 않기
+
+`UW01` 워크플로는 점검(`GD02`), 할당(`UD01`), 결과 확인(`GD02`) 순서입니다. 점검의 `StockYN`이 `N`이면 안내를 보여 주고 멈춥니다.
+
+점검한 뒤 할당하기 전에 다른 사람이 재고를 예약할 수도 있습니다. 그때는 겹치는 구간이 짧아져 지시 수량의 합이 주문보다 적습니다. 상태를 `ALLOCATED`로 바꿀 때 트리거가 두 합계를 비교하고, 다르면 거부합니다. `UD01`은 트랜잭션 하나이므로 앞에서 추가한 피킹 지시와 예약도 모두 취소됩니다.
+
+```sql
+SELECT RAISE(ABORT, '재고가 부족해 할당할 수 없습니다')
+WHERE NEW.Status = 'ALLOCATED'
+    AND (SELECT SUM(L.Qty) ...) <> COALESCE((SELECT SUM(P.Qty) ...), 0);
+```
+
+거래 점검의 `재고가 부족하면 워크플로와 데이터베이스가 모두 할당을 막는다`는 워크플로를 거치지 않고 `UD01`을 직접 호출하는 경우도 확인합니다.
+
+## 스캔으로 사람의 실수 막기
+
+`UD02`는 피킹 지시의 로트와 스캔한 로트가 같을 때만 재고를 옮깁니다. 다르면 세 문장 모두 대상 행이 없어 아무 일도 일어나지 않습니다. 그대로 끝내면 작업자는 처리되었다고 생각하므로, 결과의 `ScanYN`을 거래 계약이 검사해 안내로 바꿉니다.
+
+바코드 스캐너는 대부분 키보드처럼 동작합니다. 글자를 빠르게 입력하고 마지막에 <kbd>Enter</kbd>를 보냅니다. 그래서 화면은 `keydown`에서 <kbd>Enter</kbd>만 처리하면 됩니다.
+
+```js
+txtScanLotNo_keydown(evt) {
+    if (evt.key == 'Enter') {
+        evt.preventDefault();
+        $this.method.confirmPick();
+    }
+}
+```
+
+처리가 끝나면 입력 칸을 비우고 다시 초점을 둡니다. 작업자는 마우스를 잡지 않고 계속 스캔할 수 있습니다.
+
+## 실습: 이동 횟수를 줄이는 기준으로 바꾸기
+
+유통기한이 없는 품목이라면 오래된 로트보다 적게 걷는 편이 나을 수 있습니다. 수량이 많은 로케이션부터 쓰게 바꿔 봅니다.
+
+1. 표본 데이터를 초기화하고 `SMP-SO-002`를 할당해 피킹 지시가 **3행**인 것을 확인합니다.
+2. `UD01`의 공급 `WINDOW`에서 정렬 기준의 맨 앞에 수량을 추가합니다.
+
+    ```sql
+    WINDOW W AS (PARTITION BY S.ItemCode ORDER BY S.OnHand - S.Reserved DESC, T.ReceivedDate, S.LotNo, C.PickOrder, S.LocationCode)
+    ```
+
+3. 빌드하고 서버를 다시 시작한 뒤, 초기화하고 같은 출고를 할당합니다.
+
+피킹 지시가 **2행**으로 줄고 `FG-100` 50개를 모두 `A-01-01`에서 가져옵니다. 대신 40일 된 30개는 계속 남습니다. 이 상태로 거래 점검을 실행하면 선입선출을 확인하는 항목이 실패합니다. 업무 기준이 바뀌었으니 점검의 기대값도 바꿔야 한다는 뜻입니다. 비교를 마치면 원래대로 되돌립니다.
+
+## 직접 확인
+
+품목마다 기준을 다르게 하려면 어디를 바꿔야 할까요? `DMO_Item`은 여러 데모가 함께 쓰므로 열을 추가할 수 없다고 가정합니다.
+
+<details>
+<summary>풀이</summary>
+
+`WMS_ItemPolicy(ItemCode, PickPolicy)`처럼 WMS만의 테이블을 만들고 공급 쪽에 연결합니다. 정렬 기준은 `CASE WHEN 정책 = 'QTY' THEN S.OnHand - S.Reserved ELSE 0 END DESC, T.ReceivedDate, ...`로 씁니다. 정책이 없는 품목은 앞 기준이 모두 `0`이 되어 기존처럼 입고일 순서가 됩니다. 구간을 겹치는 계산은 고치지 않아도 됩니다.
+
+</details>
+
+다음: [서명을 받고 인계하기](/docs/tutorial/업무데모/wms/서명을-받고-인계하기)

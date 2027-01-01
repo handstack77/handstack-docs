@@ -125,6 +125,18 @@ ApplicationID|ProjectID|TransactionID|CommandID
 }
 ```
 
+실행 결과는 `FormData0`, `FormData1`처럼 순번이 붙은 항목으로 반환됩니다. 화면에서 결과를 받으려면 `Outputs`에 `Form` 또는 `Dynamic`을 선언하고, 워크플로에서는 `FormData0.ExitCode`처럼 참조합니다.
+
+| 필드 | CLI(`<commands>`) | HTTP(`<requests>`) |
+| --- | --- | --- |
+| `ExitCode` | 종료 코드 | |
+| `StandardOutput`, `StandardError` | 표준 출력과 표준 오류 | |
+| `StatusCode`, `ReasonPhrase` | | 응답 상태 코드와 설명 |
+| `Headers`, `ResponseContent` | | 응답 헤더와 본문 |
+| `CommandID`, `Type`, `ElapsedMS` | 실행한 ID, `CLI`, 걸린 시간(ms) | 실행한 ID, `HTTP`, 걸린 시간(ms) |
+
+종료 코드가 `successExitCodes`에 없거나 HTTP 상태 코드가 200번대가 아니면 거래가 실패합니다. 워크플로로 CLI와 HTTP 요청을 실행하는 예제는 [WMS 데모의 라벨 만들기](/docs/tutorial/업무데모/wms/검수-사진과-로트-라벨)와 [운송사 예약하기](/docs/tutorial/업무데모/wms/운송사-예약하기)에 있습니다.
+
 `transact/module.json`의 라우팅은 환경별로 다음 형태를 사용합니다.
 
 ```json
