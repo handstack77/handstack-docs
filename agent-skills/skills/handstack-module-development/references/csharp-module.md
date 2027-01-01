@@ -16,7 +16,7 @@
 - 업무 API(거래 실행 등)의 인증·권한은 transact 계약(`Authorize`, `Roles`, `AccessScreenID`)에 둔다. 새 컨트롤러를 만들어 인증 없이 데이터를 노출하지 않는다.
 - 컨트롤러에서 장시간 작업은 `lock`을 오래 잡지 않고, 예외는 로그 후 일반 메시지로 응답한다(스택·경로 노출 금지).
 - 모듈 간 이벤트는 `module.json`의 `EventAction`/`SubscribeAction`에 등록하고, 거래를 실행하려면 `BusinessServerUrl`로 `TransactionClient.TransactionDirect`/`ModuleApiClient`를 쓴다. 내부 호출도 요청 출처 검사와 인증 정책을 통과해야 한다.
-- `IModuleRuntimeConfiguration`을 구현하면 캐시형 설정은 **새 목록 전체를 검증한 뒤 한 번에 교체**하고 실패하면 이전 설정을 유지한다.
+- `IModuleRuntimeConfigurationPropertyHandler`로 캐시형 설정을 처리할 때는 **새 목록 전체를 검증한 뒤 한 번에 교체**하고 실패하면 이전 설정을 유지한다.
 
 ## 2. 체크리스트
 

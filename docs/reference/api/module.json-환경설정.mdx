@@ -60,4 +60,4 @@ description: 모듈 폴더의 module.json 최상위 키와 ModuleConfig 공통 �
 - 모듈은 `module.json` 뒤에 같은 폴더의 `module.windows.json`, `module.linux.json`, `module.macos.json` 중 실행 OS의 파일 하나를 병합합니다. 배열은 통째로 교체됩니다([OS별 설정 파일](/docs/reference/api/ack-프로그램#os별-설정-파일)).
 - 호스트의 `AppSettings:IsConfigurationWatching`이 `true`이면 로드된 모듈의 `module.json`(데이터 원본 `DataSource`, `LLMSource`, `FunctionSource`, `GraphDataSource` 포함)이 재시작 없이 반영됩니다. 반영하지 못하는 키는 재시작 필요 목록으로 알려 줍니다([실시간 반영과 재시작이 필요한 설정](/docs/reference/api/ack-프로그램#실시간-반영과-재시작이-필요한-설정)).
 - 모듈을 새로 추가하거나 삭제하는 변경, DLL 교체는 재시작이 필요합니다.
-- 모듈이 `IModuleRuntimeConfiguration`을 구현하면 `module.json` 변경을 모듈이 직접 처리합니다. [업무 모듈 개발](/docs/reference/api/업무-모듈-개발#런타임-설정-반영)을 보세요.
+- 값을 가공하거나 캐시를 다시 만들어야 하는 속성은 모듈이 `IModuleRuntimeConfigurationPropertyHandler`를 구현해 직접 처리합니다. [업무 모듈 개발](/docs/reference/api/업무-모듈-개발#런타임-설정-반영)을 보세요.
