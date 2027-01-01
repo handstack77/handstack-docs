@@ -53,6 +53,29 @@ ApplicationID|ProjectID|TransactionID|PromptID
 
 치환은 계약 본문을 한 번만 훑습니다. 요청 값 안에 든 `${...}`, `#{...}`, `{@...}`, `@이름`, `@{...}`는 다시 해석하지 않고 문자 그대로 모델에 전달합니다. 코드도움 치환식 `@{CodeHelpID|ApplicationID|BusinessID|TransactionID|FunctionID|Parameters}`는 계약에 직접 적은 것만 실행됩니다. 따라서 치환식 전체를 파라미터 값으로 전달해 실행할 수 없습니다.
 
+## 프롬프트 전에 거래 실행하기
+
+`statement` 안에 `<transaction>`을 선언하면 LLM을 호출하기 전에 거래를 실행하고, 결과를 프롬프트 매개변수로 사용합니다.
+
+```xml
+<transaction command="HDS|BIA|BIA040|GD02" resultType="Row" argumentMap="Y">
+  <![CDATA[{"ReportNo":"${ReportNo}"}]]>
+</transaction>
+<message role="user"><![CDATA[${FactsText}]]></message>
+```
+
+| 항목 | 기본값 | 의미 |
+| --- | --- | --- |
+| `command` | 없음 | 실행할 거래. `ApplicationID\|ProjectID\|TransactionID\|ServiceID` 형식입니다. |
+| `resultType` | `Form` | 결과마다 `Row` 또는 `List`를 쉼표로 구분해 적습니다. 매개변수로 쓰려면 기본값 대신 둘 중 하나를 지정해야 합니다. |
+| `argumentMap` | `N` | `Y`이면 그 결과의 열을 매개변수로 추가합니다. `resultType`과 항목 수가 같아야 합니다. |
+| 본문 | 없음 | 거래에 추가로 전달할 JSON 객체. 선언한 프롬프트 매개변수도 함께 전달됩니다. |
+
+- `Row`는 첫 행의 열을, `List`는 열의 값 목록을 매개변수로 만듭니다. `Row`는 결과가 한 행 이상이어야 합니다.
+- 거래가 실패하거나 결과 수가 `resultType`과 다르면 LLM을 호출하지 않고 실패합니다.
+
+실제 업무 예제는 [근거가 있는 AI 해설](/docs/tutorial/업무데모/bia/근거가-있는-AI-해설)에 있습니다.
+
 ## Jev·Ollama 판단 계약
 
 `<decision>` statement는 TypeSafe Jev 또는 로컬 Ollama의 `/v1/systemone`을 호출합니다.

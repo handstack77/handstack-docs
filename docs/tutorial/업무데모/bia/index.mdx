@@ -1,0 +1,66 @@
+---
+sidebar_position: 1
+description: 업무 이벤트를 모아 지표, 분석, 월간 보고서를 만드는 BI 데모로 사전 조회, 차트, AI 해설을 배웁니다.
+---
+
+# BI 만들기
+
+여러 업무에서 생긴 이벤트를 모아 지표로 바꾸고, 매출을 나누어 보고, 월간 보고서를 발행합니다. 완성된 데모를 실행하고 코드를 읽은 다음 지표를 직접 추가합니다.
+
+![네 가지 지표와 12개월 매출 차트를 보여 주는 BI 대시보드](img/bi-dashboard.png)
+
+## 시작 조건
+
+- [업무 데모 실행하기](/docs/tutorial/업무데모/#실행하기)를 마쳤습니다.
+- [수주를 한 번에 저장하기](/docs/tutorial/업무데모/erp/수주를-한-번에-저장하기)에서 입력, 출력, SQL 계약의 관계를 익혔습니다.
+- SQL의 `GROUP BY`와 `JOIN`, JavaScript의 `async`/`await`를 읽을 수 있습니다.
+
+## 실행하기
+
+이미 실행 중인 `ack`를 중지하고, 모듈 목록에 `bia`와 `prompter`를 추가해 다시 시작합니다.
+
+```powershell
+dotnet run --project 1.WebHost/ack/ack.csproj -- --port=8421 --modules=wwwroot,transact,dbclient,function,repository,logger,prompter,demo,erp,bia
+```
+
+`http://localhost:8421/view/DMO/DMO000.html`에서 ERP와 BI의 **표본 데이터 초기화**를 차례로 누릅니다. ERP를 먼저 해야 ERP의 출하 실적이 BI에 들어옵니다.
+
+AI 모델은 없어도 됩니다. 연결하지 못하면 규칙으로 만든 해설을 대신 씁니다.
+
+## 학습 경로
+
+| 순서 | 문서 | 완료 후 할 수 있는 일 |
+|---|---|---|
+| 1 | [숫자를 따라가 보기](/docs/tutorial/업무데모/bia/숫자를-따라가-보기) | 출하 한 건이 지표와 보고서에 반영되는 과정을 설명한다 |
+| 2 | [이벤트 수집과 지표 계산](/docs/tutorial/업무데모/bia/이벤트-수집과-지표-계산) | 여러 번 실행해도 결과가 같은 수집과 지표 뷰를 만든다 |
+| 3 | [사전 조회로 조건 정하기](/docs/tutorial/업무데모/bia/사전-조회로-조건-정하기) | SQL 실행 전에 기간과 대상을 조회해 본 SQL에 넘긴다 |
+| 4 | [차트와 드릴다운](/docs/tutorial/업무데모/bia/차트와-드릴다운) | 거래 결과를 차트로 그리고 막대를 눌러 범위를 좁힌다 |
+| 5 | [목표와 보고서 발행](/docs/tutorial/업무데모/bia/목표와-보고서-발행) | 발행한 숫자가 나중에 바뀌지 않게 보관한다 |
+| 6 | [근거가 있는 AI 해설](/docs/tutorial/업무데모/bia/근거가-있는-AI-해설) | 거래로 조회한 숫자만 프롬프트에 넣고 결과를 검사한다 |
+| 7 | [CSV와 인쇄 보고서](/docs/tutorial/업무데모/bia/CSV와-인쇄-보고서) | 표와 차트를 파일과 종이로 내보낸다 |
+| 8 | [지표 직접 추가하기](/docs/tutorial/업무데모/bia/지표-직접-추가하기) | 지표 하나를 계산부터 점검까지 추가한다 |
+
+## 파일 위치
+
+모든 파일은 저장소의 `6.Demo/bia`에 있습니다.
+
+| 화면 | 업무 | 계약 |
+|---|---|---|
+| `BIA000` | 대시보드, 초기화 | `BIA000.xml`, `BIA000.json` |
+| `BIA010` | 이벤트 수집 | `BIA010.xml`, `BIA010.json` |
+| `BIA020` | 매출 분석 | `BIA020.xml`, `BIA020.json` |
+| `BIA030` | 지표 목표 | `BIA030.xml`, `BIA030.json` |
+| `BIA040` | 월간 보고서 | `BIA040.xml`, `BIA040.json`, `prompter/HDS/BIA/BIA040.xml` |
+| `BIA041` | 인쇄와 CSV | `BIA040`의 거래를 함께 사용 |
+
+`.xml`은 `Contracts/dbclient/HDS/BIA/`, `.json`은 `Contracts/transact/HDS/BIA/`, 화면의 `.html`과 `.js`는 `Contracts/wwwroot/HDS/BIA/`에 있습니다.
+
+파일을 고치면 서버를 중지하고 `./6.Demo/build.ps1 bia`로 빌드한 뒤 다시 시작합니다. 변경 전과 후에는 거래 점검을 실행합니다. 이 명령은 BI 표본 데이터를 초기화합니다.
+
+```powershell
+node 6.Demo/run-scenario.mjs bia
+```
+
+`모든 점검을 통과했습니다`가 나오면 정상입니다.
+
+다음: [숫자를 따라가 보기](/docs/tutorial/업무데모/bia/숫자를-따라가-보기)

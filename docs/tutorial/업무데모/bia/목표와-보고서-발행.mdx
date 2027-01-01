@@ -1,0 +1,111 @@
+---
+sidebar_position: 6
+description: 월별 목표를 관리하고, 발행한 보고서의 숫자를 보관해 나중에도 같은 내용을 보여 줍니다.
+---
+
+# 목표와 보고서 발행
+
+대시보드는 항상 최신 숫자를 보여 줍니다. 반면 지난달 회의에서 쓴 보고서는 나중에 열어도 그때의 숫자여야 합니다. 이 데모는 **작성 중에는 현재 값**, **발행한 뒤에는 보관한 값**을 사용합니다.
+
+## 그리드의 열을 지표 행으로 저장하기
+
+목표 화면에는 한 달이 한 줄이고 지표가 열로 놓입니다. 테이블에는 월과 지표마다 한 행씩 저장합니다. 지표가 늘어도 테이블 구조를 바꾸지 않기 위해서입니다.
+
+`BIA030.xml`의 `MD01`은 그리드에서 바뀐 한 줄을 행 네 개로 바꿉니다.
+
+```sql
+INSERT INTO BIA_KpiTarget (TargetMonth, KpiCode, TargetValue, UpdatedAt)
+SELECT @TargetMonth, V.KpiCode, V.TargetValue, datetime('now', 'localtime')
+FROM (
+    SELECT 'SALES' AS KpiCode, @SalesTarget AS TargetValue
+    UNION ALL SELECT 'MARGIN_RATE', @MarginTarget
+    UNION ALL SELECT 'PURCHASE', @PurchaseTarget
+    UNION ALL SELECT 'PRODUCTION', @ProductionTarget
+) V
+WHERE @Flag = 'U'
+ON CONFLICT (TargetMonth, KpiCode) DO UPDATE ...
+```
+
+여러 달을 바꾸면 이 SQL이 달마다 한 번씩 실행됩니다. 한 달이라도 잘못되면 전부 취소됩니다.
+
+조회할 때는 반대로 `MAX(CASE KpiCode WHEN 'SALES' THEN TargetValue END)`로 행을 열로 펼칩니다.
+
+## 보고서 상태
+
+```text
+보고서 만들기 ──▶ 작성(DRAFT) ──발행──▶ 발행(ISSUED)
+                    │                     │
+                    └─삭제 가능           └─변경과 삭제 불가. 정정본을 새로 작성
+```
+
+규칙은 화면이 아니라 데이터베이스에 있습니다. 다른 화면이나 프로그램이 거래를 직접 호출해도 지켜야 하기 때문입니다.
+
+| 규칙 | 지키는 곳 |
+|---|---|
+| 한 달에 작성본은 하나 | 부분 고유 인덱스 `UX_BIA_Report_Draft`와 트리거 |
+| 끝난 달만 작성 | `TRG_BIA_Report_Insert` |
+| 해설이 있고 미수집 이벤트가 없어야 발행 | `TRG_BIA_Report_Issue` |
+| 발행본 변경과 삭제 금지 | `TRG_BIA_Report_Issued`, `TRG_BIA_Report_Delete` |
+| 발행한 달의 목표 변경 금지 | `TRG_BIA_KpiTarget_Insert`, `TRG_BIA_KpiTarget_Update` |
+
+트리거의 `RAISE(ABORT, '안내')`는 거래를 취소하고, 데모 화면은 그 안내를 사용자에게 보여 줍니다.
+
+## 번호와 차수 정하기
+
+`BIA040.xml`의 `MD01`은 사전 조회에서 번호를 만듭니다.
+
+```sql
+INSERT INTO DMO_DocNo (DocType, DocDate, LastSeq)
+VALUES ('BR', strftime('%Y%m%d', 'now', 'localtime'), 1)
+ON CONFLICT (DocType, DocDate) DO UPDATE SET LastSeq = LastSeq + 1;
+
+SELECT 'BR' || N.DocDate || '-' || printf('%03d', N.LastSeq) AS ReportNo
+    , (SELECT COALESCE(MAX(R.Revision), 0) + 1 FROM BIA_Report R WHERE R.ReportMonth = @ReportMonth) AS Revision
+FROM DMO_DocNo N
+WHERE ...
+```
+
+`INSERT`는 결과 묶음을 만들지 않으므로 `resultType`은 `Row` 하나입니다. 본 SQL은 `@ReportNo`와 `@Revision`을 받아 저장하고 같은 값을 화면에 반환합니다.
+
+이미 작성본이 있어 저장이 거부되면 번호도 되돌아갑니다. 거래 계약의 `TransactionScope`가 `true`이고, 사전 조회도 본 SQL과 같은 트랜잭션에서 실행되기 때문입니다.
+
+## 발행할 때 숫자 보관하기
+
+발행 거래 `UD02`는 상태를 바꾸고 지표와 품목 실적을 복사합니다.
+
+```sql
+UPDATE BIA_Report SET Status = 'ISSUED', IssuedAt = datetime('now', 'localtime') WHERE ReportNo = @ReportNo;
+
+INSERT INTO BIA_ReportKpi (ReportNo, KpiCode, KpiName, Unit, ...)
+SELECT R.ReportNo, S.KpiCode, S.KpiName, S.Unit, ...
+FROM BIA_Report R
+    INNER JOIN BIA_KpiScore S ON S.KpiMonth = R.ReportMonth
+WHERE R.ReportNo = @ReportNo;
+```
+
+지표 코드만이 아니라 **이름, 단위, 판정까지** 복사합니다. 내년에 지표 이름이나 판정 기준을 바꿔도 지난 보고서는 그대로입니다.
+
+상세 조회 `GD01`은 사전 조회로 상태를 확인하고 읽을 테이블을 고릅니다.
+
+```xml
+<if test="(ReportStatus == 'ISSUED')">   보관한 BIA_ReportKpi, BIA_ReportItem   </if>
+<if test="(ReportStatus != 'ISSUED')">   현재 BIA_KpiScore, BIA_FactLive        </if>
+```
+
+두 경로의 열 이름이 같으므로 화면은 차이를 몰라도 됩니다.
+
+## 직접 확인
+
+1. 지난달 보고서를 발행합니다.
+2. SQLite 도구로 `HANDSTACK_HOME/sqlite/HDS/dbclient/DEMO.db`를 열고 지표 이름을 바꿉니다.
+
+    ```sql
+    UPDATE BIA_Kpi SET KpiName = '공급가액 매출' WHERE KpiCode = 'SALES';
+    ```
+
+3. 대시보드의 카드는 새 이름으로 바뀌고, 발행한 보고서는 `매출` 그대로인지 확인합니다.
+4. 같은 달로 **보고서 만들기**를 누릅니다. **정정 1차**가 생기고 발행본도 목록에 남습니다.
+
+`scenario.mjs`의 `해설이 없으면 발행할 수 없고, 발행하면 숫자와 목표가 고정된다`를 읽고, 화면으로 확인하기 어려운 거부 조건을 몇 가지나 점검하는지 세어 보세요.
+
+다음: [근거가 있는 AI 해설](/docs/tutorial/업무데모/bia/근거가-있는-AI-해설)
