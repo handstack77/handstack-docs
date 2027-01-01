@@ -1,0 +1,131 @@
+---
+sidebar_position: 6
+description: 순차 거래의 단계별 검증과 보상 거래로 월 마감을 만들고, 중간 실패를 복구합니다.
+---
+
+# 월 마감을 순차 거래로 만들기
+
+마감은 한 번의 저장으로 끝나지 않습니다. 새 전표를 막고, 남은 일을 점검하고, 잔액을 저장한 뒤 확정합니다. 중간에 멈추면 막아 둔 기간을 다시 열어야 합니다.
+
+## 세 가지 묶음 가운데 고르기
+
+| 방법 | 맞는 경우 | 실패하면 |
+|---|---|---|
+| 한 거래의 여러 SQL | 같은 데이터베이스에서 함께 성공해야 한다 | 모두 취소된다 |
+| `W` 워크플로 | 조건마다 안내가 다르고 첫 오류에서 멈추면 된다 | 그 자리에서 멈춘다 |
+| `S` 순차 거래 | 단계 결과를 규칙 여러 개로 검증하고, 실패하면 되돌릴 거래를 지정한다 | `FallbackTransaction`을 실행한다 |
+
+이 데모의 마감은 SQLite 하나만 쓰므로 한 거래로도 만들 수 있습니다. 여러 데이터베이스나 함수를 잇는 마감에서도 쓸 수 있는 구조를 배우기 위해 `S`를 선택했습니다. 실제 업무에서는 위 표의 첫 번째 방법이 가능한지 먼저 검토하세요.
+
+## 단계 읽기
+
+`ACC040.json`의 `US01`을 엽니다.
+
+```text
+GF01  처리자 확인 ─▶ UD01  기간 잠금과 점검 ─▶ UD02  잔액 저장 ─▶ UD03  마감 확정
+                          │ 검증 실패             │ 검증 실패         │ 검증 실패
+                          └───────────▶ UD09  잠금 해제 ◀─────────────┘
+```
+
+첫 단계는 결과를 다음 단계의 입력에 덮어씁니다.
+
+```json
+"ResultHandling": "FieldMapping",
+"TargetInputFields": [0]
+```
+
+`GF01`이 반환한 `ActorID`가 화면이 보낸 `ActorID`를 대신합니다. 로그인한 사용자가 요청을 고쳐 다른 사람의 ID를 보내도 다음 단계는 서버가 확인한 ID를 씁니다.
+
+둘째 단계의 출력에는 규칙 다섯 개와 보상 거래가 있습니다.
+
+```json
+"ValidateRules": [
+    "GetProperty([FormData0], 'ManagerYN') == 'Y'|회계 팀장만 마감할 수 있습니다",
+    "GetProperty([FormData0], 'LockedYN') == 'Y'|진행 중인 기간만 마감할 수 있습니다",
+    "GetProperty([FormData0], 'PriorOpenCount') == 0|이전 달을 먼저 마감하세요",
+    "GetProperty([FormData0], 'UnpostedCount') == 0|승인하지 않은 전표를 모두 승인하거나 삭제하세요",
+    "GetProperty([FormData0], 'EventCount') == 0|자동 전표 화면에서 남은 업무 문서를 처리하세요"
+],
+"FallbackTransaction": "HDS|ACC|ACC040|UD09"
+```
+
+워크플로의 `Assertions`는 첫 오류에서 멈추지만 `ValidateRules`는 어긋난 규칙을 **모두** 알려 줍니다. 점검 목록처럼 한꺼번에 고칠 일을 보여 줄 때 알맞습니다. 항목의 정확한 뜻은 [거래 계약의 순차 거래](/docs/reference/거래-계약-명세#순차-거래-s)에서 확인합니다.
+
+## 각 단계는 이미 저장되었다
+
+`US01`에 `TransactionScope`가 있어도 네 단계가 하나의 데이터베이스 트랜잭션이 되지는 않습니다. `UD01`의 잠금은 검증하기 **전에** 저장됩니다. 그래서 검증에 실패하면 되돌리는 거래가 필요합니다. 이미 끝난 일을 반대 작업으로 되돌리는 것을 **보상**이라고 합니다.
+
+점검보다 잠금을 먼저 하는 것도 중요합니다. 점검한 다음 잠그면 그 사이에 다른 사람이 전표를 추가할 수 있습니다.
+
+## 자기가 잠근 것만 풀기
+
+보상 거래는 누가 잠근 기간인지 구별해야 합니다. 화면은 마감할 때마다 새 `CloseKey`를 보내고, `UD01`이 이 값을 기간에 저장합니다. `UD09`는 실패한 원래 요청에서 키를 꺼내 비교합니다.
+
+```sql
+WHERE Status = 'CLOSING'
+    AND CloseKey <> ''
+    AND CloseKey = (
+        SELECT json_extract(F.value, '$.value')
+        FROM json_each(@TransactionRequest, '$.payLoad.dataMapSet[0]') F
+        WHERE json_extract(F.value, '$.id') = 'CloseKey');
+```
+
+보상 거래에는 원래 요청 전체가 `TransactionRequest`로, 실패 이유가 `ExceptionText`로 전달됩니다. 원래 요청에는 로그인 토큰이 들어 있을 수 있으므로 테이블이나 로그에 통째로 저장하지 않습니다.
+
+두 팀장이 동시에 마감하면 늦은 요청은 `LockedYN`이 `N`이라 실패합니다. 이때 `UD09`가 실행되지만 키가 달라 먼저 시작한 마감을 풀지 않습니다.
+
+## 보상이 실행되지 않는 경우
+
+`FallbackTransaction`은 **`ValidateRules`가 실패했을 때** 실행됩니다. SQL 오류, 서버 중지, 통신 중단에서는 실행되지 않아 기간이 `마감 중`에 머물 수 있습니다. 자동 보상만으로 충분하지 않으므로 사람이 복구할 방법도 만들었습니다.
+
+- 전표 트리거는 `마감 중`인 달에도 입력을 막습니다. 멈춘 동안 숫자가 바뀌지 않습니다.
+- **마감 취소**(`UW01`)는 `마감 중`인 기간도 사유를 받아 다시 엽니다.
+- `UD02`는 같은 기간의 잔액을 지우고 다시 저장하므로 이어서 마감해도 중복되지 않습니다.
+
+## 화면에서 실행하고 실패를 알기
+
+```js
+const result = await $acc.run({
+    functionID: 'US01',
+    commandType: 'S',
+    values: { Period: period, CloseKey: $acc.newKey() }
+});
+```
+
+서버가 거래를 거부하면 `syn.$w.transactionDirect`는 완료되지 않고, 오류 처리기와 화면의 `hook.frameEvent`만 호출됩니다. 따라서 `await` 다음 줄에는 성공했을 때 할 일만 둡니다. 실패한 뒤 목록을 새로 읽는 일은 `frameEvent`에 둡니다.
+
+```js
+frameEvent(eventName, detail) {
+    if (eventName == 'transactionException' && detail.functionID == 'US01') {
+        syn.$w.transactionAction('LD01');
+    }
+}
+```
+
+기능 ID를 비교하지 않으면 목록 조회가 실패했을 때 조회를 끝없이 반복할 수 있습니다.
+
+## 실습: 예금이 음수이면 마감 막기
+
+보통예금 잔액이 음수라면 입금 전표가 빠졌을 가능성이 큽니다.
+
+1. `ACC040.xml`의 `UD01`에서 `EventCount` 줄 끝의 세미콜론을 지우고 다음 줄을 추가합니다.
+
+    ```sql
+    , (SELECT COALESCE(SUM(L.Debit - L.Credit), 0) FROM ACC_JournalLine L INNER JOIN ACC_Journal J ON J.JournalNo = L.JournalNo WHERE L.AccountCode = '1020' AND J.Status = 'POSTED' AND J.Period <= @Period) AS CashAmount;
+    ```
+
+2. `ACC040.json`의 `US01`에서 `UD01`의 `ValidateRules` 끝에 규칙을 추가합니다. 앞 항목 뒤에 쉼표를 넣습니다.
+
+    ```json
+    "GetProperty([FormData0], 'CashAmount') >= 0|보통예금 잔액이 음수입니다. 빠진 입금 전표를 확인하세요"
+    ```
+
+3. 데모를 다시 빌드하고 서버를 시작합니다.
+4. 지난달 날짜로 차변 복리후생비, 대변 보통예금 200,000,000원인 전표를 만들어 승인합니다. 앞 실습의 승인 한도를 남겨 두었다면 최이사로 승인합니다.
+5. 지난달을 마감하면 추가한 안내가 다른 이유와 함께 나오고, 기간은 **진행** 상태여야 합니다.
+
+## 직접 확인
+
+**월 마감**의 처리 이력에서 `마감 시작`과 `마감 중단`이 짝을 이루는지 확인하세요. `UD09`의 `CloseKey` 조건을 없애면 어떤 사고가 날 수 있는지 두 사람의 동시 마감으로 설명해 보세요.
+
+다음: [로그인, 역할, 마스킹 켜기](/docs/tutorial/업무데모/acc/로그인-역할-마스킹-켜기)
