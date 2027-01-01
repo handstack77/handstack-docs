@@ -1,0 +1,111 @@
+---
+sidebar_position: 3
+description: ERP 테이블의 역할을 읽고, 업무 규칙을 화면·거래·데이터베이스 가운데 어디에 둘지 정합니다.
+---
+
+# 데이터 모델과 업무 규칙
+
+`6.Demo/erp/Contracts/dbclient/HDS/ERP/ERP000.xml`의 `ZD01`을 열어 두고 읽습니다. 테이블, 뷰, 트리거가 모두 이 계약 하나에 있습니다.
+
+## 테이블의 역할
+
+| 이름 | 종류 | 역할 |
+|---|---|---|
+| `DMO_Partner`, `DMO_Item` | 공통 테이블 | 거래처와 품목 기준정보 |
+| `DMO_DocNo` | 공통 테이블 | 날짜별 마지막 문서 번호 |
+| `ERP_SalesOrder`, `ERP_SalesOrderLine` | 테이블 | 수주 기본 정보와 품목 |
+| `ERP_PurchaseOrder`, `ERP_PurchaseOrderLine` | 테이블 | 발주 기본 정보와 품목 |
+| `ERP_StockLedger` | 테이블 | 재고가 늘고 준 모든 기록 |
+| `ERP_Stock` | 테이블 | 품목별 현재고 |
+| `ERP_PartnerCredit` | 뷰 | 거래처별 여신 한도와 미수금 |
+| `ERP_ItemAvailability` | 뷰 | 현재고, 예약, 입고 예정, 가용 재고 |
+
+금액은 원 단위 정수로 저장합니다. 소수로 저장하면 더하는 순서에 따라 합계가 1원씩 달라질 수 있습니다.
+
+## 재고는 원장으로만 바꾼다
+
+재고 수량을 `UPDATE`로 직접 바꾸면 “왜 이 숫자가 되었는가”를 나중에 알 수 없습니다. 이 데모는 원장에 행을 **추가**하면 트리거가 현재고를 바꿉니다.
+
+```sql
+CREATE TRIGGER TRG_ERP_StockLedger_Apply AFTER INSERT ON ERP_StockLedger
+BEGIN
+    INSERT INTO ERP_Stock (ItemCode, OnHand, UpdatedAt)
+    SELECT NEW.ItemCode, 0, datetime('now', 'localtime')
+    WHERE NOT EXISTS (SELECT 1 FROM ERP_Stock WHERE ItemCode = NEW.ItemCode);
+
+    UPDATE ERP_Stock
+    SET OnHand = OnHand + NEW.Qty
+        , UpdatedAt = datetime('now', 'localtime')
+    WHERE ItemCode = NEW.ItemCode;
+END;
+```
+
+출하는 음수, 입고는 양수, 실사는 차이만큼 원장에 추가합니다. 원장의 수정과 삭제는 다른 트리거가 막습니다. 잘못 기록했다면 지우지 않고 반대 방향의 기록을 추가합니다.
+
+`ERP_Stock`은 원장의 합계로 언제든 다시 계산할 수 있습니다. 그런데도 따로 두는 이유는 조회할 때마다 전체 원장을 더하지 않고, `OnHand >= 0` 제약으로 음수 재고를 막기 위해서입니다.
+
+## 가용 재고는 저장하지 않고 계산한다
+
+```text
+가용 재고 = 현재고 − 예약(확정했지만 출하하지 않은 수량)
+```
+
+예약은 수주 상태가 바뀔 때마다 달라집니다. 따로 저장하면 상태를 바꾸는 모든 거래가 예약 수량도 고쳐야 하고, 한 곳만 빠뜨려도 숫자가 어긋납니다. 그래서 `ERP_ItemAvailability` 뷰에서 그때그때 계산합니다. 대시보드, 품목 화면, 견적 함수, 발주 제안이 모두 이 뷰를 쓰므로 계산식도 한 곳에만 있습니다.
+
+## 수주 상태
+
+```text
+작성(DRAFT) ──확정──▶ 확정(CONFIRMED) ──출하──▶ 출하(SHIPPED)
+     │                      │
+     └────── 취소 ──────────┴──▶ 취소(CANCELED)
+```
+
+화면은 상태에 맞는 버튼만 켭니다. 그래도 두 사람이 같은 수주를 동시에 처리하거나 API를 직접 호출할 수 있으므로, 허용하지 않은 변화는 데이터베이스가 마지막으로 막습니다.
+
+```sql
+CREATE TRIGGER TRG_ERP_SalesOrder_Status BEFORE UPDATE OF Status ON ERP_SalesOrder
+WHEN NOT (
+    (OLD.Status = 'DRAFT' AND NEW.Status IN ('CONFIRMED', 'CANCELED'))
+    OR (OLD.Status = 'CONFIRMED' AND NEW.Status IN ('SHIPPED', 'CANCELED'))
+)
+BEGIN
+    SELECT RAISE(ABORT, '현재 상태에서는 요청한 처리를 할 수 없습니다. 수주를 다시 조회하세요');
+END;
+```
+
+`RAISE`에 적은 문장은 화면에 그대로 표시됩니다. 개발자용 오류 대신 사용자가 할 일을 적습니다.
+
+## 규칙을 둘 위치
+
+같은 규칙을 여러 곳에서 확인하는 것은 중복이 아니라 역할 분담입니다.
+
+| 위치 | 목적 | 이 데모의 예 | 이곳에만 두면 생기는 문제 |
+|---|---|---|---|
+| 화면 | 바로 알려 주어 다시 입력하게 함 | 수량은 1 이상, 거래처 필수 | API를 직접 호출하면 우회됨 |
+| 거래·워크플로 | 여러 데이터를 보고 업무 이유를 설명 | 여신 한도, 재고 충족 | 점검과 저장 사이에 다른 사람이 바꿀 수 있음 |
+| 데이터베이스 | 어떤 경로로 들어와도 지켜야 할 마지막 조건 | 음수 재고, 상태 변화, 중복 번호 | 오류가 늦게 나오고 설명이 짧음 |
+
+판단이 어렵다면 “이 규칙이 한 번이라도 깨지면 데이터를 손으로 고쳐야 하는가?”라고 물어보세요. 그렇다면 데이터베이스 제약이 필요합니다.
+
+## 다른 데이터베이스로 옮길 때
+
+데모는 설치 없이 실행하려고 SQLite를 씁니다. 운영 데이터베이스로 옮길 때는 다음 구문을 바꿔야 합니다.
+
+- `ON CONFLICT ... DO UPDATE`, `INSERT OR IGNORE`
+- `date('now', 'localtime')`, `strftime`, `printf`
+- `RAISE(ABORT, ...)`를 쓰는 트리거
+
+SQLite는 한 번에 하나만 쓸 수 있습니다. 여러 사용자가 동시에 쓰는 데이터베이스에서는 번호 채번과 재고 차감에 행 잠금이 필요한지도 따로 검토합니다.
+
+## 직접 확인
+
+`ERP030.xml`에서 `UD01`의 `UPDATE` 문을 찾아보세요. 워크플로가 이미 여신 한도를 확인했는데도 `WHERE`에 같은 조건이 있습니다. 이 조건을 지우면 어떤 순서로 일이 벌어질 때 한도를 넘길 수 있는지 적어 보세요.
+
+<details>
+<summary>풀이</summary>
+
+여신 잔액이 100만 원 남은 거래처에 80만 원짜리 수주가 두 건 있다고 합시다. 두 사람이 동시에 확정하면 두 워크플로 모두 “잔액 100만 원”을 보고 통과합니다. 조건이 없으면 둘 다 확정되어 160만 원이 됩니다. `UPDATE`에 조건이 있으면 나중에 실행된 쪽은 한 행도 바꾸지 못하고, 워크플로의 마지막 단계가 상태를 확인해 오류로 알려 줍니다.
+
+</details>
+
+다음: [수주를 한 번에 저장하기](/docs/tutorial/업무데모/erp/수주를-한-번에-저장하기)

@@ -1,0 +1,8 @@
+{
+    "label": "ERP 만들기",
+    "position": 2,
+    "link": {
+        "type": "doc",
+        "id": "index"
+    }
+}
