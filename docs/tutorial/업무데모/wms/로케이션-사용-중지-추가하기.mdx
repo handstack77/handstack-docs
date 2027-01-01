@@ -1,0 +1,195 @@
+---
+sidebar_position: 9
+description: 파손된 선반을 할당과 적치에서 빼는 기능을 SQL, 거래, 점검, 화면 순서로 직접 추가합니다.
+---
+
+# 로케이션 사용 중지 추가하기
+
+선반이 파손되면 수리할 때까지 그 로케이션을 쓰지 말아야 합니다. `WMS_Location`에는 `UseYN` 열이 있고, 할당과 로케이션 찾기 SQL은 이미 `UseYN = 'Y'`인 곳만 봅니다. 하지만 이 값을 바꾸는 화면이 없습니다.
+
+## 요구 사항
+
+- 재고 화면에서 선택한 로케이션의 사용을 중지하거나 재개한다.
+- 입고장과 출고장은 중지할 수 없다.
+- 피킹에 예약된 재고가 있으면 중지할 수 없다. 이미 작업자가 그곳으로 가고 있을 수 있기 때문이다.
+- 중지한 로케이션의 재고도 목록에 보이고, 다른 곳으로 옮길 수 있다.
+
+코드를 쓰기 전에 마지막 요구 사항을 `WMS010.xml`의 `LD01`과 비교해 보세요. 지금 그대로 중지하면 어떤 문제가 생길까요?
+
+## 1. SQL 계약
+
+`LD01`은 사용하는 로케이션만 조회합니다. 그대로 두면 중지하는 순간 재고가 화면에서 사라지고 다시 켤 방법도 없습니다. `WMS010.xml`의 `LD01`에서 두 곳을 고칩니다.
+
+```sql
+    , U.Zone
+    , U.UseYN
+```
+
+```sql
+WHERE 1 = 1
+```
+
+`WHERE 1 = 1`은 뒤에 오는 `<if>` 조건이 모두 `AND`로 시작하기 때문에 필요합니다.
+
+`</commands>` 앞에 새 기능을 추가합니다.
+
+```xml
+<statement id="UD01" seq="0" use="Y" timeout="0" desc="로케이션 사용 중지와 재개">
+    <![CDATA[
+UPDATE WMS_Location
+SET UseYN = @UseYN
+WHERE LocationCode = @LocationCode
+    AND LocationType = 'STORAGE'
+    AND (@UseYN = 'Y' OR NOT EXISTS (SELECT 1 FROM WMS_Stock S WHERE S.LocationCode = @LocationCode AND S.Reserved > 0));
+
+SELECT L.LocationCode
+    , CASE WHEN L.UseYN = @UseYN THEN 'Y' ELSE 'N' END AS AppliedYN
+FROM WMS_Location L
+WHERE L.LocationCode = @LocationCode
+    AND L.LocationType = 'STORAGE';
+    ]]>
+    <param id="@LocationCode" type="String" length="20" value="" />
+    <param id="@UseYN" type="String" length="1" value="" />
+</statement>
+```
+
+“현재 값을 뒤집는다”가 아니라 **원하는 값**을 받습니다. 두 사람이 동시에 중지를 눌러도 다시 켜지지 않습니다.
+
+## 2. 거래 계약
+
+`WMS010.json`의 `Services` 배열 끝에 추가합니다.
+
+```json
+{
+    "ServiceID": "UD01",
+    "Comment": "로케이션 사용 중지와 재개",
+    "Authorize": false,
+    "ReturnType": "Json",
+    "CommandType": "D",
+    "TransactionScope": true,
+    "Inputs": [
+        { "ModelID": "Dynamic", "Fields": [], "Type": "Row", "ParameterHandling": "Rejected" }
+    ],
+    "Outputs": [
+        {
+            "ModelID": "Dynamic",
+            "Fields": [],
+            "Type": "Form",
+            "ValidateRules": [
+                "HasProperty([FormData0], 'LocationCode') == true|보관 로케이션만 사용을 중지할 수 있습니다",
+                "GetProperty([FormData0], 'AppliedYN') == 'Y'|피킹에 예약된 재고가 있습니다. 피킹을 마치거나 출고를 취소하세요"
+            ]
+        }
+    ]
+}
+```
+
+## 3. 거래 점검
+
+`scenario.mjs`에서 `재고가 부족하면 워크플로와 데이터베이스가 모두 할당을 막는다` 점검 **앞**에 추가합니다. 바로 앞 점검이 `SMP-SO-002`를 할당한 상태라 `A-02-01`에 예약이 있습니다.
+
+```js
+await check('사용을 중지한 로케이션은 추천에서 빠지고 예약이 있으면 중지하지 못한다', async () => {
+    const setUse = (locationCode, useYN) => d('WMS010', 'UD01', { LocationCode: locationCode, UseYN: useYN });
+    await callFail('피킹에 예약된 재고가 있습니다', ...setUse('A-02-01', 'N'));
+    await callFail('보관 로케이션만', ...setUse('W01-DOCK', 'N'));
+    await call(...setUse('A-01-04', 'N'));
+    assert.equal((await stockAt('A-01-04')).UseYN, 'N');
+    const [locations] = await call(...d('WMS011', 'LD01', { WarehouseCode: 'W01', ItemCode: 'FG-200', Qty: 1 }, ['Grid']));
+    assert.equal(locations.some((location) => location.LocationCode === 'A-01-04'), false);
+    await call(...setUse('A-01-04', 'Y'));
+    assert.equal((await stockAt('A-01-04')).UseYN, 'Y');
+});
+```
+
+빌드하고 서버를 다시 시작한 뒤 점검을 실행합니다.
+
+```powershell
+node 6.Demo/run-scenario.mjs wms
+```
+
+마지막에 다시 `Y`로 돌려놓아야 뒤의 점검에 영향을 주지 않습니다.
+
+## 4. 화면
+
+`WMS010.html`에서 네 곳을 고칩니다.
+
+1. `txtLocationCode`의 `belongID`에 `'UD01'`을 추가합니다.
+2. `txtMoveNo` 아래에 숨김 입력을 추가합니다.
+
+    ```html
+    <input type="hidden" id="txtUseYN" syn-datafield="UseYN" syn-options="{editType: 'text', belongID: ['UD01']}">
+    ```
+
+3. `grdStock`의 마지막 열 뒤에 쉼표를 붙이고 열을 추가합니다.
+
+    ```text
+    ['UseYN', '사용', 74, false, 'text', true, 'center']
+    ```
+
+4. **실사 조정** 버튼 앞에 버튼을 추가합니다.
+
+    ```html
+    <button type="button" id="btnToggleUse" syn-events="['click']" class="btn bg-muted-lt">사용 중지</button>
+    ```
+
+`WMS010.js`의 `transaction`에 거래를 추가합니다.
+
+```js
+UD01: {
+    inputs: [{ type: 'Row', dataFieldID: 'MainForm' }],
+    outputs: [{ type: 'Form', dataFieldID: 'MainForm' }],
+    callback() {
+        syn.$w.notify('success', '로케이션 사용 여부를 바꿨습니다');
+        syn.$w.transactionAction('LD01');
+    }
+},
+```
+
+`event`에 클릭 처리를 추가합니다.
+
+```js
+btnToggleUse_click() {
+    syn.$l.get('txtUseYN').value = $this.prop.stock.UseYN == 'Y' ? 'N' : 'Y';
+    syn.$w.transactionAction('UD01');
+},
+```
+
+`method.selectStock`에서 버튼을 켜고 끄는 배열에 `'btnToggleUse'`를 추가하고, 그 앞에 글자를 바꾸는 줄을 넣습니다.
+
+```js
+syn.$l.get('btnToggleUse').textContent = stock && stock.UseYN == 'N' ? '사용 재개' : '사용 중지';
+```
+
+## 5. 확인
+
+표본 데이터를 초기화하고 확인합니다.
+
+- [ ] `A-01-04`를 중지하면 사용 열이 `N`이 되고 행은 그대로 보인다.
+- [ ] 같은 행을 다시 선택하면 버튼이 **사용 재개**로 바뀐다.
+- [ ] `SMP-SO-002`를 할당한 뒤 `A-02-01`을 중지하면 거부된다.
+- [ ] 중지한 `A-01-04`의 재고를 다른 로케이션으로 옮길 수 있다.
+
+### 막히면
+
+| 증상 | 확인할 것 |
+|---|---|
+| “보관 로케이션만”이라는 안내가 보관 로케이션에서도 나온다 | `txtLocationCode`의 `belongID`에 `UD01`이 있는지 봅니다. 빠지면 코드가 빈 값으로 전송됩니다. |
+| 중지한 행이 사라진다 | `LD01`의 `WHERE`를 고쳤는지, 빌드한 뒤 서버를 다시 시작했는지 확인합니다. |
+| 조회에서 SQL 오류가 난다 | `WHERE`까지 지우지 않았는지 확인합니다. `WHERE 1 = 1`이 있어야 합니다. |
+
+## 더 해 보기
+
+- 비어 있는 로케이션은 선택할 수 없어 중지하지 못합니다. `grdStock_rowClick`과 `selectStock`을 고쳐 보세요. 이동과 실사 버튼은 계속 꺼져 있어야 합니다.
+- 중지한 사유를 남기려면 어디에 저장할지 설계합니다. 여러 번 중지하고 재개할 수 있다는 점을 고려합니다.
+- 중지한 로케이션의 재고는 할당되지 않지만 대시보드의 보충 계산에는 포함됩니다. `WMS040`의 `MD01`에서 어떻게 처리할지 정해 보세요.
+
+## 운영에 적용하기 전에
+
+- 거래 계약의 `Authorize`를 켜고 역할별 권한을 나눕니다. [환경설정과 보안](/docs/tutorial/환경설정과-보안/)을 참고합니다.
+- `ZD01`, `ZW01` 초기화 거래를 삭제합니다.
+- `command` 모듈의 `Security.AllowedExecutableBasePaths`에 실행을 허용할 폴더를 지정합니다. 비어 있으면 계약에 적힌 모든 프로그램을 실행할 수 있습니다.
+- 여러 작업자가 동시에 쓰는 데이터베이스로 옮기고, 같은 재고를 동시에 할당하는 상황을 시험합니다.
+- 서명과 인수자 이름은 개인정보입니다. 보관 기간과 조회 권한을 정합니다.
+
+[업무 데모 목록으로 돌아가기](/docs/tutorial/업무데모/)
