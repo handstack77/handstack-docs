@@ -333,6 +333,7 @@ syn.uicontrols.$opengrid.exportFile('grdBasic', { fileName: 'basic.csv' });
 
 - `id`는 페이지 내에서 유일해야 하며 각 메서드에서 `elID`로 사용됩니다.
 - `columns` 축약 배열은 다른 그리드 컨트롤과 유사하게 `[columnID, columnText, width, isHidden, columnType, readOnly, alignConstants, belongID, options, children]` 순서를 가집니다. `columnType`은 `'text'`/`'number'`/`'checkbox'`/`'dropdown'`/`'codehelp'`로 매핑됩니다.
+- `'checkbox'` 열에는 `0`·`1` 숫자나 `true`·`false`를 전달합니다. 문자열 `'0'`은 선택된 상태로 표시됩니다.
 - open-grid 엔진 모듈이 비동기로 로드되므로, `controlLoad`/`setValue`/`clear` 등은 로드가 끝날 때까지 `syn.$w.addReadyCount()`로 페이지 준비 상태를 잡아 둔 채 대기했다가 자동으로 재호출됩니다. 조회성 메서드(`getGridControl(elID)`가 `null`을 반환하는 경우)는 조용히 아무 동작도 하지 않습니다.
 
 ### Options (defaultSetting)
