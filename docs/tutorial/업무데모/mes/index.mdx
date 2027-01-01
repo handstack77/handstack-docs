@@ -1,0 +1,68 @@
+---
+sidebar_position: 1
+description: 작업지시, 생산 실적, 설비, 품질을 다루는 MES 데모로 계층 조회, Node.js·Python 함수, 설비 API 서버를 배웁니다.
+---
+
+# MES 만들기
+
+센서 제조사의 생산 현장을 완성된 데모로 실행하고, 코드를 읽고, 기능을 직접 추가합니다.
+
+![최근 생산량, 불량률, 설비 상태를 보여 주는 MES 대시보드](img/mes-dashboard.png)
+
+## 시작 조건
+
+- [업무 데모 실행하기](/docs/tutorial/업무데모/#실행하기)에 따라 모듈을 빌드했습니다.
+- 거래 계약과 SQL 계약에서 기능 ID를 찾아갈 수 있습니다. 처음이라면 [ERP 만들기](/docs/tutorial/업무데모/erp/)를 먼저 권합니다.
+
+MES는 설비 API 서버를 쓰므로 모듈 목록에 `apibridge`와 `mes`를 추가합니다.
+
+```powershell
+dotnet run --project 1.WebHost/ack/ack.csproj -- --port=8421 --modules=wwwroot,transact,dbclient,function,repository,logger,apibridge,demo,erp,mes
+```
+
+`erp`는 빼도 됩니다. 있으면 ERP 수주를 생산 요청으로 가져올 수 있습니다. 서버가 켜지면 `http://localhost:8421/view/DMO/DMO000.html`의 MES 카드에서 **표본 데이터 초기화**를 실행합니다. MES 테이블을 모두 지우고 다시 만드는 작업입니다.
+
+## 학습 경로
+
+| 순서 | 문서 | 완료 후 할 수 있는 일 |
+|---|---|---|
+| 1 | [생산 흐름 따라 하기](/docs/tutorial/업무데모/mes/생산-흐름-따라-하기) | 생산 요청부터 완료까지 처리하고 시스템이 막는 경우를 설명한다 |
+| 2 | [데이터 모델과 상태 규칙](/docs/tutorial/업무데모/mes/데이터-모델과-상태-규칙) | 작업지시와 공정의 상태를 트리거로 지킨다 |
+| 3 | [Node.js 함수로 일정 계산하기](/docs/tutorial/업무데모/mes/일정-함수-만들기) | 계산과 저장을 나누고 배정 규칙을 추가한다 |
+| 4 | [작업지시와 공정을 한 번에 조회하기](/docs/tutorial/업무데모/mes/계층-조회와-달력) | 부모와 자식 결과를 묶어 현장 화면에 표시한다 |
+| 5 | [설비 API 서버 연결하기](/docs/tutorial/업무데모/mes/설비-API-서버-연결하기) | C# 파일 하나로 만든 API 서버를 거래로 호출하고 결과를 저장한다 |
+| 6 | [Python 함수로 품질 분석하기](/docs/tutorial/업무데모/mes/Python-함수로-품질-분석하기) | 관리도를 계산하고 판정 규칙을 추가한다 |
+| 7 | [생산 이력 검색하기](/docs/tutorial/업무데모/mes/생산-이력-검색하기) | 사용자가 고른 조건으로 안전하게 검색한다 |
+| 8 | [거래 로그로 원인 찾기](/docs/tutorial/업무데모/mes/거래-로그로-원인-찾기) | 실패한 거래의 요청과 응답을 찾아 원인을 설명한다 |
+| 9 | [긴급 작업 기능 직접 추가하기](/docs/tutorial/업무데모/mes/긴급-작업-기능-직접-추가하기) | SQL, 거래, 점검, 화면을 처음부터 끝까지 추가한다 |
+
+## 파일 위치
+
+모든 파일은 저장소의 `6.Demo/mes`에 있습니다.
+
+| 화면 | 업무 | 함께 볼 파일 |
+|---|---|---|
+| `MES000` | 대시보드, 초기화 | `dbclient/HDS/MES/MES000.xml` |
+| `MES010` | BOM과 공정 순서 | `MES010.xml` |
+| `MES020` | 작업지시, 일정 계획 | `MES020.xml`, `function/HDS/MES/MES020/featureMain.js` |
+| `MES030` | 생산 현장 | `MES030.xml`, `MES030.json` |
+| `MES040` | 설비 | `apibridge/HDS/MES/MES040.abr`, `Servers/equipment/api.cs` |
+| `MES050` | 품질 분석 | `function/HDS/MES/MES050/featureMain.py` |
+| `MES060` | 생산 이력 | `MES060.xml` |
+| `MES070` | 거래 로그 | `wwwroot/HDS/MES/MES070.js` |
+
+계약은 `Contracts` 아래에 있습니다. `.xml`은 `dbclient/HDS/MES/`, `.json`은 `transact/HDS/MES/`, 화면의 `.html`과 `.js`는 `wwwroot/HDS/MES/`입니다.
+
+## 고친 파일 반영하기
+
+서버를 중지하고 `./6.Demo/build.ps1 mes`로 빌드한 뒤 다시 시작합니다. 표본 데이터는 남아 있습니다. `ack`를 중지해도 설비 API 서버는 남을 수 있으니, **설비** 화면에서 **서버 중지**를 먼저 누릅니다.
+
+변경 전과 후에는 거래 점검을 실행합니다. 서버가 켜져 있어야 하며, 이 명령은 MES 표본 데이터를 초기화합니다.
+
+```powershell
+node 6.Demo/run-scenario.mjs mes
+```
+
+`모든 점검을 통과했습니다`가 나오면 정상입니다.
+
+다음: [생산 흐름 따라 하기](/docs/tutorial/업무데모/mes/생산-흐름-따라-하기)

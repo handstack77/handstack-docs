@@ -1,0 +1,8 @@
+{
+    "label": "MES 만들기",
+    "position": 3,
+    "link": {
+        "type": "doc",
+        "id": "index"
+    }
+}

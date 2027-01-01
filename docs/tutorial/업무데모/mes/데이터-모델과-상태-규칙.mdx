@@ -1,0 +1,101 @@
+---
+sidebar_position: 3
+description: 작업지시와 공정의 상태를 데이터베이스 트리거로 지키는 방법을 살펴봅니다.
+---
+
+# 데이터 모델과 상태 규칙
+
+생산 현장에서는 여러 사람이 여러 화면에서 같은 작업지시를 다룹니다. 어느 경로로 처리해도 순서가 어긋나지 않도록 핵심 규칙을 데이터베이스에 둡니다.
+
+## 테이블
+
+테이블은 `MES000.xml`의 `ZD01`에서 만듭니다.
+
+| 테이블 | 내용 |
+|---|---|
+| `MES_Bom`, `MES_Routing` | 품목 구성, 품목별 공정 순서와 표준 시간 |
+| `MES_Process`, `MES_Equipment` | 공정, 공정별 설비와 마지막 상태 |
+| `MES_Demand` | 생산 요청. ERP에서 가져온 요청은 이벤트 번호를 기억 |
+| `MES_WorkOrder`, `MES_Operation` | 작업지시와 그 안의 공정 |
+| `MES_Result` | 생산 실적. 추가만 가능 |
+| `MES_EquipmentLog`, `MES_Downtime` | 설비 수집 기록, 비가동 이력 |
+| `MES_CheckItem`, `MES_Measurement` | 검사 항목의 규격, 측정값 |
+
+품목은 공통 테이블 `DMO_Item`을 함께 씁니다.
+
+## 두 가지 상태
+
+```text
+작업지시  PLANNED ◀──▶ RELEASED ──▶ RUNNING ──▶ COMPLETED
+             └────────────┴──▶ CANCELED
+
+공정      WAIT ──▶ RUN ──▶ DONE
+```
+
+작업지시 상태를 아무 값으로나 바꾸지 못하게 허용하는 이동만 적고 나머지를 거부합니다.
+
+```sql
+CREATE TRIGGER TRG_MES_WorkOrder_Status BEFORE UPDATE OF Status ON MES_WorkOrder
+WHEN OLD.Status <> NEW.Status AND NOT (
+    (OLD.Status = 'PLANNED' AND NEW.Status IN ('RELEASED', 'CANCELED'))
+    OR (OLD.Status = 'RELEASED' AND NEW.Status IN ('PLANNED', 'RUNNING', 'CANCELED'))
+    OR (OLD.Status = 'RUNNING' AND NEW.Status = 'COMPLETED')
+)
+BEGIN
+    SELECT RAISE(ABORT, '현재 상태에서는 요청한 처리를 할 수 없습니다. 작업지시를 다시 조회하세요');
+END;
+```
+
+`RAISE(ABORT, ...)`의 문장은 화면 안내로 그대로 표시됩니다. 오류 번호 대신 사용자가 할 일을 적습니다.
+
+## 수량은 저장하지 않고 계산한다
+
+공정의 투입 수량과 남은 수량은 컬럼이 아니라 `MES_OperationProgress` 뷰에 있습니다. 첫 공정은 계획 수량을, 다음 공정은 앞 공정의 양품 수량을 투입 수량으로 씁니다.
+
+```sql
+, COALESCE(B.GoodQty, W.PlanQty) AS InputQty
+, COALESCE(B.GoodQty, W.PlanQty) - O.GoodQty - O.DefectQty AS RemainQty
+```
+
+`B`는 바로 앞 공정입니다. 투입 수량을 따로 저장하면 앞 공정의 실적이 바뀔 때마다 함께 고쳐야 하고, 한 곳이라도 빠뜨리면 수량이 어긋납니다.
+
+## 실적 한 행이 일으키는 일
+
+`MES_Result`에 한 행을 넣으면 트리거가 이어서 처리합니다.
+
+1. `TRG_MES_Result_Check`: 진행 중인 공정인지, 남은 수량을 넘지 않는지 확인합니다.
+2. `TRG_MES_Result_Apply`: 공정의 양품과 불량 수량을 더합니다.
+3. 남은 수량이 0이면 공정을 `DONE`으로 바꿉니다.
+4. 끝난 공정의 양품이 0이면 만들 것이 없으므로 뒤 공정도 모두 `DONE`으로 바꿉니다.
+
+실적은 수정하거나 지울 수 없습니다. 현장 기록을 나중에 고치면 누가 무엇을 만들었는지 추적할 수 없기 때문입니다.
+
+## 규칙을 둘 곳
+
+| 규칙 | 둔 곳 | 이유 |
+|---|---|---|
+| 불량이 있으면 원인 필수 | 화면과 `CHECK` | 입력할 때 바로 알려 주고, 저장할 때도 지킨다 |
+| 앞 공정 완료, 설비 중복 사용 | 트리거 | 다른 사용자의 처리와 겹칠 수 있다 |
+| 완료 전 점검 순서와 안내 | 워크플로 `UW01` | 여러 조건을 순서대로 설명한다 |
+| 근무 시간, 배정 순서 | 일정 함수 | 회사마다 바뀌고 정답이 하나가 아니다 |
+
+화면의 검사는 편의를 위한 것이고, 데이터를 지키는 것은 데이터베이스입니다.
+
+## ERP 이벤트를 한 번만 가져오기
+
+`MES020.xml`의 `MD01`은 `DMO_Event`에서 `SALES_CONFIRMED`를 읽습니다.
+
+```sql
+INSERT OR IGNORE INTO MES_Demand (SourceEventID, DocNo, LineNo, ItemCode, Qty, DueDate)
+SELECT E.EventID, E.DocNo, E.LineNo, E.ItemCode, E.Qty, E.EventDate
+FROM DMO_Event E
+WHERE E.EventType = 'SALES_CONFIRMED'
+```
+
+`SourceEventID`가 `UNIQUE`이므로 같은 이벤트는 다시 들어가지 않습니다. “가져왔음” 표시를 이벤트 테이블에 남기지 않는 것도 중요합니다. 같은 이벤트를 WMS와 SCM도 읽기 때문입니다.
+
+## 직접 확인
+
+`MES000.xml`에서 `TRG_MES_Operation_Start`를 찾아 공정을 시작할 수 없는 경우를 모두 적어 보세요. 여섯 가지가 나오면 맞습니다.
+
+다음: [Node.js 함수로 일정 계산하기](/docs/tutorial/업무데모/mes/일정-함수-만들기)
