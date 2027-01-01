@@ -1,0 +1,119 @@
+---
+sidebar_position: 5
+description: BaseFieldRelation으로 작업지시 안에 공정을 담아 조회하고 날짜 표시줄과 연결합니다.
+---
+
+# 작업지시와 공정을 한 번에 조회하기
+
+현장 화면에서는 작업지시를 고를 때마다 공정이 바로 보여야 합니다. 작업지시마다 거래를 다시 보내는 대신, 한 거래에서 작업지시 안에 공정을 담아 가져옵니다.
+
+## 결과 모양
+
+`MES030`의 `LD01`은 다음과 같은 행을 반환합니다.
+
+```json
+{
+    "WorkOrderNo": "WO20270101-001",
+    "ItemName": "스마트 온도센서",
+    "Operations": [
+        { "OpSeq": 10, "ProcessName": "조립", "Status": "RUN" },
+        { "OpSeq": 20, "ProcessName": "기능 검사", "Status": "WAIT" }
+    ]
+}
+```
+
+SQL은 평범한 `SELECT` 두 개입니다. 첫째는 작업지시, 둘째는 그 작업지시들의 공정 전체입니다. 묶는 일은 거래 계약이 맡습니다.
+
+## 계약 읽기
+
+`MES030.json`의 `LD01`에서 둘째 출력의 `BaseFieldRelation`입니다.
+
+```json
+"BaseFieldRelation": {
+    "RelationFieldID": "Operations",
+    "BaseSequence": 0,
+    "RelationMappings": [
+        { "BaseFieldID": "WorkOrderNo", "ChildrenFieldID": "WorkOrderNo" }
+    ],
+    "ColumnNames": [],
+    "DisposeResult": true
+}
+```
+
+- `BaseSequence`: 부모 결과의 순번입니다. 첫째 `SELECT`가 0입니다.
+- `RelationFieldID`: 부모 행에 생길 필드 이름입니다.
+- `RelationMappings`: `BaseFieldID`는 **자식**의 컬럼, `ChildrenFieldID`는 **부모**의 컬럼입니다. 이름과 반대로 느껴지기 쉬우니 주의합니다.
+- `DisposeResult`: 부모에 담은 뒤 자식 결과를 응답에서 뺍니다.
+
+그래서 계약의 출력은 두 개지만 화면은 하나만 받습니다.
+
+```js
+const [orders] = await $demo.call({ functionID: 'LD01', values: { WorkDate: workDate }, outputs: ['Grid'] });
+```
+
+### 첫째 출력에도 관계를 적은 이유
+
+데모는 첫째 출력에도 `BaseSequence`가 `-1`인 빈 관계를 적습니다.
+
+```json
+"BaseFieldRelation": { "RelationFieldID": "", "BaseSequence": -1, "RelationMappings": [], "ColumnNames": [], "DisposeResult": false }
+```
+
+현재 `transact` 모듈은 관계가 **있는** 출력만 모아 순서대로 전달하고, `dbclient` 모듈은 그 순서를 결과의 순번으로 씁니다. 첫째 출력의 관계를 생략하면 둘째 출력의 관계가 첫째 결과에 적용되어, 작업지시 대신 공정 목록이 돌아옵니다. 빈 관계는 아무 일도 하지 않으면서 자리를 맞춥니다.
+
+## 날짜 표시줄
+
+날짜는 `syn_barcalender`로 고릅니다.
+
+```html
+<syn_barcalender id="calWorkDate" syn-events="['change', 'viewChange']" syn-options="{mode: 'day', yearRange: 1}"></syn_barcalender>
+```
+
+| 이벤트 | 일어나는 때 | 화면이 하는 일 |
+|---|---|---|
+| `change` | 날짜를 골랐을 때 | `LD01`로 그날의 작업지시 조회 |
+| `viewChange` | 연도나 월을 바꿨을 때 | `LD02`로 그 달의 작업일을 조회해 색 표시 |
+
+색은 날짜와 CSS 클래스를 짝지은 `highlights`에 넣고 다시 그립니다.
+
+```js
+const control = syn.uicontrols.$barcalender.getControl('calWorkDate');
+control.setting.highlights = Object.fromEntries(days.map((day) => [day.WorkDate, day.OpenCount > 0 ? 'bg-blue-lt' : 'bg-green-lt']));
+syn.uicontrols.$barcalender.render(control);
+```
+
+`LD02`의 SQL은 재귀로 그 달의 날짜를 만들고 공정과 연결합니다. 공정 하나가 이틀에 걸치면 두 날짜에 모두 표시됩니다.
+
+## 실습: 설비 이름 표시하기
+
+공정 목록에는 설비 코드만 나옵니다. 이름을 추가합니다.
+
+1. `MES030.xml`의 `LD01`에서 둘째 `SELECT`에 컬럼과 조인을 추가합니다.
+
+    ```sql
+        , P.EquipmentCode
+        , E.EquipmentName
+    ```
+
+    ```sql
+    FROM MES_OperationProgress P
+        LEFT OUTER JOIN MES_Equipment E ON E.EquipmentCode = P.EquipmentCode
+    ```
+
+2. `MES030.html`의 `grdOperation`에서 `EquipmentCode` 다음에 열을 추가합니다.
+
+    ```text
+    ['EquipmentName', '설비명', 140, false, 'text', true, 'left'],
+    ```
+
+3. 다시 빌드하고 서버를 시작해 **생산 현장**을 엽니다.
+
+거래 계약은 바꾸지 않았습니다. `ColumnNames`가 비어 있으면 자식의 모든 컬럼을 담기 때문입니다. `INNER JOIN`을 쓰면 아직 일정이 없어 설비가 비어 있는 공정이 목록에서 사라지므로 `LEFT OUTER JOIN`을 씁니다.
+
+## 직접 확인
+
+브라우저 개발자 도구의 네트워크 탭을 열고 작업지시를 바꿔 선택해 보세요. 새 요청이 생기지 않으면 `Operations`를 그대로 쓰고 있는 것입니다. 작업지시가 수천 건이라면 이 방법이 여전히 좋을까요?
+
+계층형 출력의 전체 항목은 [거래 계약 명세](/docs/reference/거래-계약-명세), 날짜 표시줄의 옵션은 [BarCalender](/docs/startup/learning/uicontrols/bar-calender)에 있습니다.
+
+다음: [설비 API 서버 연결하기](/docs/tutorial/업무데모/mes/설비-API-서버-연결하기)

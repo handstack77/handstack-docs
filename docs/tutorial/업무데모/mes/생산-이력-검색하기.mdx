@@ -1,0 +1,123 @@
+---
+sidebar_position: 8
+description: foreach와 filters로 사용자가 고른 조건을 안전하게 SQL에 반영하고 검색 항목을 추가합니다.
+---
+
+# 생산 이력 검색하기
+
+불량이 생기면 “어느 설비에서, 누가, 언제 만든 것인지”를 여러 조건으로 좁혀 갑니다. 조건의 개수가 매번 달라도 입력을 SQL 문자열에 직접 넣지 않는 방법을 살펴봅니다.
+
+## 실행해 보기
+
+1. **생산 이력** 화면에서 **불량만**을 선택합니다.
+2. 검색 상자의 **설비**를 누르고 **조립 셀 1호**를 고른 뒤 **조회**를 누릅니다.
+3. 결과 한 행을 선택합니다. 작업지시의 등록부터 완료까지의 이력이 시간 순서로 나옵니다.
+
+![설비 조건으로 찾은 실적과 작업지시 이력](img/trace.png)
+
+검색 상자에 `WO2027`처럼 글자를 직접 입력하고 <kbd>Enter</kbd>를 누르면 작업지시 번호로 찾습니다.
+
+조건에 맞는 실적이 없으면 **생산 현장**에서 조립 불량을 하나 등록한 뒤 다시 찾아보세요.
+
+## 정해진 값은 foreach
+
+공정은 네 가지뿐이고 체크박스로 여러 개를 고릅니다. 화면은 `SMT,ASM`처럼 쉼표로 이어 보냅니다.
+
+```xml
+<foreach collection="ProcessCodes" item="ProcessCode" open=" AND O.ProcessCode IN (" close=") " separator=",">
+    <if test="ProcessCode == 'SMT'">
+        <![CDATA['SMT']]>
+    </if>
+    <if test="ProcessCode == 'ASM'">
+        <![CDATA['ASM']]>
+    </if>
+    <!-- TST, PKG도 같은 모양 -->
+</foreach>
+```
+
+```xml
+<param id="@ProcessCodes" type="String" length="50" value="" transform="@FOREACH" />
+```
+
+`transform="@FOREACH"`는 쉼표로 이은 문자열을 배열로 바꿉니다. SQL에 들어가는 것은 사용자가 보낸 값이 아니라 **계약에 미리 적은 문자**입니다. 목록에 없는 값을 보내면 아무것도 들어가지 않아 결과가 0건입니다. 거래 점검에서 `SMT') OR 1=1 --`를 보내 이 동작을 확인합니다.
+
+공정을 하나도 고르지 않으면 `IN ()`이 되어 결과가 없습니다. 이유를 알 수 있도록 화면에서 먼저 안내합니다.
+
+## 자유로운 조건은 filters
+
+품목, 설비, 작업자, 날짜는 무엇을 몇 개 고를지 알 수 없습니다. 화면은 조건 목록을 JSON으로 보냅니다.
+
+```json
+[
+    { "groupID": "EquipmentCode", "logic": "OR", "operator": "eq", "key": "ASM-01", "value": "조립 셀 1호" }
+]
+```
+
+`key`가 비교할 값이고 `value`는 화면에 표시한 이름입니다. 계약에는 허용할 항목만 적습니다.
+
+```xml
+<filters parameter="Filters" groupLogic="AND">
+    <field groupID="ItemCode" column="W.ItemCode" type="String" operators="eq,neq" />
+    <field groupID="EquipmentCode" column="R.EquipmentCode" type="String" operators="eq,neq" />
+    <field groupID="WorkOrderNo" column="R.WorkOrderNo" type="String" operators="eq,begins_with,contains" />
+    <field groupID="WorkedAt" column="R.WorkedAt" type="DateTime" operators="gte,lt" />
+</filters>
+```
+
+- 컬럼 이름은 계약에만 있고 화면은 `groupID`만 보냅니다.
+- 목록에 없는 `groupID`나 `operators`에 없는 연산은 거부됩니다.
+- 비교할 값은 매개변수로 바인딩됩니다.
+- 같은 항목을 여러 개 고르면 `OR`, 서로 다른 항목은 `AND`로 묶입니다.
+
+| | `<foreach>` | `<filters>` |
+|---|---|---|
+| 어울리는 경우 | 선택지가 적고 거의 바뀌지 않는다 | 항목과 개수를 사용자가 정한다 |
+| 입력 | 쉼표로 이은 문자열 | 조건 JSON |
+| 안전하게 지키는 방법 | 허용한 값만 계약에 적는다 | 허용한 항목과 연산을 적고 값을 바인딩한다 |
+
+## 화면에서 조건 만들기
+
+검색 상자는 `syn_filtertagtextlist`입니다. `LD01`이 후보를 `GroupID`, `OptionValue`, `OptionName`으로 조회하고 `setValue`로 넣습니다. `getValue`는 `<filters>`가 받는 모양을 그대로 돌려줍니다.
+
+목록에 없는 글자를 입력한 조건은 `getNormalText`로 따로 나옵니다. 데모는 이것을 작업지시 번호 조건으로 바꿔 함께 보냅니다.
+
+```js
+const filters = [
+    ...control.getValue('ftlFilter'),
+    ...control.getNormalText('ftlFilter').map((item) => ({ groupID: 'WorkOrderNo', logic: 'OR', operator: 'contains', key: item.key, value: item.value }))
+];
+```
+
+## 실습: 불량 원인으로 찾기
+
+1. `MES060.xml`의 `LD01`에서 `ORDER BY` 앞에 후보를 추가합니다.
+
+    ```sql
+    UNION ALL
+    SELECT 'DefectCode', C.Code, C.Name
+    FROM (SELECT 'SOLDER' AS Code, '납땜' AS Name UNION ALL SELECT 'ASSEMBLY', '조립' UNION ALL SELECT 'FUNCTION', '기능' UNION ALL SELECT 'APPEARANCE', '외관') C
+    ```
+
+2. 같은 파일의 `<filters>`에 항목을 추가합니다.
+
+    ```xml
+    <field groupID="DefectCode" column="R.DefectCode" type="String" operators="eq,neq" />
+    ```
+
+3. `MES060.html`의 `optgroups`에서 작업자 다음에 추가합니다.
+
+    ```text
+    {value: 'DefectCode', label: '불량 원인'},
+    ```
+
+4. 다시 빌드하고 서버를 시작해 불량 원인을 두 개 골라 조회합니다.
+
+2번을 빠뜨리고 실행하면 거래가 거부됩니다. 오류를 직접 확인하면 `<filters>`가 무엇을 지키는지 알 수 있습니다.
+
+## 직접 확인
+
+`MES060.xml`의 `GD01`은 여러 테이블의 기록을 `UNION ALL`로 합쳐 이력을 만듭니다. 비가동 이력은 작업지시 번호가 없는데도 함께 나옵니다. 어떤 조건으로 연결했는지 찾아보세요.
+
+정확한 구문은 [dbclient 모듈 참조](/docs/reference/api/modules/dbclient)와 [FilterTagTextList](/docs/startup/learning/uicontrols/filter-tag-text-list)에 있습니다.
+
+다음: [거래 로그로 원인 찾기](/docs/tutorial/업무데모/mes/거래-로그로-원인-찾기)
