@@ -1,0 +1,152 @@
+---
+sidebar_position: 6
+description: C# 파일 하나로 만든 설비 API 서버를 apibridge로 관리하고, 조회한 상태를 워크플로로 저장합니다.
+---
+
+# 설비 API 서버 연결하기
+
+설비는 업무 서버와 따로 움직입니다. 데모에서는 C# 파일 하나로 만든 API 서버가 설비 역할을 하고, `apibridge` 모듈이 이 서버를 시작·중지하며 요청을 전달합니다.
+
+## 실행해 보기
+
+`.NET SDK 10`이 필요합니다.
+
+1. **설비** 화면에서 **서버 시작**을 누릅니다. 처음에는 소스를 빌드하느라 시간이 더 걸립니다.
+2. `실행 중 (http://127.0.0.1:5181)`이 나오면 설비 상태가 자동으로 수집됩니다.
+3. `PKG-01` 행을 선택하고 **알람 발생**을 누릅니다. 상태가 **알람**으로 바뀌고 오른쪽 비가동 이력에 **진행 중** 행이 생깁니다.
+
+![포장기에 알람이 발생해 비가동 이력이 기록된 설비 화면](img/equipment.png)
+
+4. **알람 해제**를 누릅니다. 비가동의 종료 시각이 채워집니다.
+5. **서버 중지**를 누릅니다. 설비 목록은 사라지지 않고 마지막으로 저장한 상태를 보여 줍니다.
+
+## 요청이 지나가는 길
+
+```text
+MES040 화면 ──▶ transact (CommandType A) ──▶ apibridge ──▶ api.cs (127.0.0.1:5181)
+                                              │
+                                     MES040.abr, demo-equipment.json
+```
+
+| 파일 | 정하는 것 |
+|---|---|
+| `Servers/equipment/api.cs` | 설비 상태를 만들고 명령을 처리하는 서버 |
+| `Contracts/apibridge/servers/demo-equipment.json` | 서버의 위치, 포트, 재시작 방법, 관리 토큰 |
+| `Contracts/apibridge/HDS/MES/MES040.abr` | 기능 ID와 API 주소의 연결 |
+| `Contracts/transact/HDS/MES/MES040.json` | `CommandType`이 `A`인 거래 |
+
+화면은 API 서버의 주소를 모릅니다. 서버를 다른 포트로 옮겨도 정의 파일만 바꾸면 됩니다.
+
+## 계약 읽기
+
+`MES040.abr`의 명령 전달입니다.
+
+```xml
+<request id="UA01" seq="0" use="Y" desc="설비 명령: start, stop, reset, alarm">
+    <method>POST</method>
+    <path>/api/equipments/{@EquipmentCode}/commands</path>
+    <body type="json">{ "Command": {#Command} }</body>
+    <output type="Form" path="" />
+    <param id="@EquipmentCode" type="String" length="20" value="NULL" required="true" />
+    <param id="@Command" type="String" length="10" value="NULL" required="true" />
+</request>
+```
+
+서버를 관리하는 기능은 `<request>` 대신 `<management>`로 적습니다.
+
+```xml
+<management id="UA02" seq="0" action="start" desc="API 서버 시작"><output type="Form" /></management>
+```
+
+API가 오류를 `{"error": "알람을 먼저 해제하세요"}` 형식으로 돌려주면 이 문장이 거래 오류로 전달되어 화면에 나옵니다.
+
+## 조회하고 저장하는 워크플로
+
+**지금 수집**은 `MW01`을 실행합니다.
+
+| `StepID` | 기능 | 하는 일 |
+|---|---|---|
+| `collect` | `LA01` (`A`) | API 서버에서 설비 여섯 대의 상태를 가져온다 |
+| `save` | `MD01` (`D`) | 가져온 상태를 데이터베이스에 저장한다 |
+
+앞 단계의 결과 전체를 다음 단계의 입력 하나로 넘깁니다.
+
+```json
+"InputMappings": [
+    { "SourceStepID": "collect", "SourceFieldID": "GridData0", "TargetFieldID": "TelemetryJson", "Required": true }
+]
+```
+
+`GridData0`은 첫째 그리드 결과입니다. SQL은 이 JSON 문자열을 `json_each`로 풀어 행으로 저장합니다.
+
+```sql
+SELECT json_extract(T.value, '$.EquipmentCode')
+    , json_extract(T.value, '$.Status')
+FROM json_each(@TelemetryJson) T
+```
+
+JSON의 속성 이름은 대소문자를 구분합니다. `api.cs`에서 `PropertyNamingPolicy = null`로 정한 이유입니다. 기본값을 쓰면 `equipmentCode`로 전송되어 SQL이 값을 찾지 못하고, 오류 없이 0건이 저장됩니다.
+
+저장 뒤에는 트리거가 이어받습니다. 수집 기록이 들어오면 설비의 마지막 상태를 바꾸고, 상태가 알람으로 바뀐 순간에만 비가동을 시작합니다. 같은 알람을 열 번 수집해도 비가동은 한 건입니다.
+
+## 서버가 없어도 쓸 수 있게
+
+외부 시스템은 언제든 멈출 수 있습니다. 데모는 다음과 같이 대비합니다.
+
+- 화면을 열 때는 API가 아니라 데이터베이스의 마지막 상태를 읽습니다.
+- 서버가 중지되어 있으면 수집과 명령 버튼을 끕니다.
+- 수집 시각을 항상 표시해 오래된 값인지 알 수 있게 합니다.
+- 수집 워크플로는 결과가 비어 있으면 저장 단계로 넘어가지 않습니다.
+
+## 실습: 온도 알람 추가하기
+
+지금은 진동 알람만 있습니다. 온도 알람을 추가합니다.
+
+1. `api.cs`의 `switch (command)`에서 `case "alarm"` 묶음 다음에 추가합니다.
+
+    ```csharp
+    case "overheat":
+        ChangeStatus(equipment, "ALARM", "온도 상한 초과", now);
+        break;
+    ```
+
+2. `MES040.html`의 **알람 발생** 버튼 다음에 버튼을 추가합니다.
+
+    ```html
+    <button type="button" id="btnOverheat" syn-events="['click']" class="btn bg-muted-lt">과열 발생</button>
+    ```
+
+3. `MES040.js`의 `event`에 클릭 처리를 추가합니다.
+
+    ```js
+    btnOverheat_click() {
+        $this.method.sendCommand('overheat');
+    },
+    ```
+
+4. 같은 파일의 `method.selectEquipment`에서 `btnAlarm` 줄 다음에 추가합니다.
+
+    ```js
+    syn.$l.get('btnOverheat').disabled = ['IDLE', 'RUN'].includes(status) == false;
+    ```
+
+5. **서버 중지**를 누른 뒤 `ack`를 중지하고, 다시 빌드해 시작합니다.
+6. 서버를 시작하고 설비를 선택해 **과열 발생**을 누릅니다. 비가동 원인에 `온도 상한 초과`가 나오면 성공입니다.
+
+`.abr`과 거래 계약, SQL은 바꾸지 않았습니다. 명령의 종류는 API 서버가 정하고 나머지는 전달만 하기 때문입니다.
+
+## 막히면
+
+| 증상 | 확인할 것 |
+|---|---|
+| `상태를 확인할 수 없음`이 나온다 | `--modules`에 `apibridge`가 있는지 확인합니다. |
+| 서버 시작이 실패한다 | `dotnet --version`이 10으로 시작하는지, 5181 포트를 다른 프로그램이 쓰는지 확인합니다. |
+| 고친 `api.cs`가 반영되지 않는다 | 이미 실행 중인 서버는 이전 코드입니다. **서버 중지** 뒤 다시 시작합니다. |
+
+`demo-equipment.json`의 `change-this-admin-token`은 학습용 값입니다. 다른 컴퓨터에서 접근할 수 있는 환경이라면 반드시 바꿉니다. 서버 정의와 `.abr`의 전체 항목은 [apibridge 모듈 참조](/docs/reference/api/modules/apibridge), 단계 사이의 값 전달은 [워크플로 계약](/docs/reference/워크플로-계약)에 있습니다.
+
+## 직접 확인
+
+종합효율은 `가용률 × 성능률 × 양품률`입니다. `MES040.xml`의 `LD02`를 읽고, 알람이 작업 중에 발생하면 세 비율 가운데 무엇이 낮아지는지 찾아보세요.
+
+다음: [Python 함수로 품질 분석하기](/docs/tutorial/업무데모/mes/Python-함수로-품질-분석하기)

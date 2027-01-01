@@ -23,6 +23,7 @@ description: 실제 업무 흐름을 갖춘 데모 모듈을 실행하고, 데�
 | [회계 만들기](/docs/tutorial/업무데모/acc/) | 전표, 승인, 월 마감, 재무제표 | 순차 거래와 보상 거래, 역할 검사와 마스킹, 인쇄와 CSV, 다른 데모의 이벤트 처리 |
 | [SCM 만들기](/docs/tutorial/업무데모/scm/) | 수요 예측, 조달 계획, 공급망 위험 | 그래프 DB(Cypher), 트리, Node.js 함수, 외부 서버 연결과 프록시 |
 | [WMS 만들기](/docs/tutorial/업무데모/wms/) | 입고, 로케이션, 피킹, 출고 | 저장 앞뒤 거래 연결, 외부 프로그램과 API 호출, 사진 끌어다 놓기, 서명, 로트별 재고 할당 |
+| [MES 만들기](/docs/tutorial/업무데모/mes/) | 작업지시, 일정, 생산 실적, 설비, 품질 | 계층 조회, Node.js·Python 함수, 설비 API 서버, 동적 검색, 거래 로그 |
 
 다른 데모의 진행 상태와 기능 배분은 저장소의 [업무 데모 안내](https://github.com/handstack77/handstack/blob/master/6.Demo/README.md)에서 확인합니다.
 
@@ -48,6 +49,8 @@ description: 실제 업무 흐름을 갖춘 데모 모듈을 실행하고, 데�
     ```
 
     `--modules`는 기본 모듈 목록을 **대체**합니다. 데모에 필요한 모듈도 함께 적어야 합니다.
+
+    다른 데모도 함께 실행하려면 목록에 추가합니다. MES는 `apibridge,mes`를 추가합니다.
 
 3. `http://localhost:8421/view/DMO/DMO000.html`을 엽니다. 설치한 데모가 카드로 표시됩니다.
 4. ERP 카드에서 **표본 데이터 초기화**를 누르고, 확인 창에서 **예**를 누릅니다.
