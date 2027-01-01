@@ -10,36 +10,40 @@ description: 편집 그리드, 품목 찾기 팝업, 파일 첨부, 오류 안�
 ## 편집 그리드 선언
 
 ```html
-<syn_opengrid id="grdOrderLine" syn-datafield="OrderLine" syn-events="['cellEditEnd']"
-    syn-options="{editable: true, height: '260px', columns: [
+<syn_auigrid id="grdOrderLine" syn-datafield="OrderLine" syn-events="['afterChange']"
+    syn-options="{editable: true, height: '260px', showFooter: true, grandTotals: [
+        {labelText: '합계', positionField: 'ItemName'},
+        {dataField: 'Qty', positionField: 'Qty', operation: 'SUM', formatString: '#,##0', style: 'text:right!'}
+    ], columns: [
         ['OrderNo', '수주 번호', 10, true, 'text', true, 'left', ['MD01']],
         ['ItemCode', '품목 코드', 113, false, 'text', true, 'center', ['MD01']],
         ['ItemName', '품목명', 200, false, 'text', true, 'left'],
-        ['Qty', '수량', 90, false, 'number', false, 'right', ['MD01']]
-    ]}"></syn_opengrid>
+        ['Qty', '수량', 90, false, 'numeric', false, 'right', ['MD01']]
+    ]}"></syn_auigrid>
 ```
 
 열의 값은 순서대로 필드, 제목, 너비, 숨김, 유형, 읽기 전용, 정렬, 전송할 거래입니다.
 
 - 수량, 단가, 할인율만 고칠 수 있고 나머지는 읽기 전용입니다.
 - `ItemName`에는 `MD01`이 없습니다. 품목명은 화면에만 필요하고 저장하지 않습니다.
+- `showFooter`와 `grandTotals`는 아래쪽 합계 행을 만듭니다. 값을 고치면 합계도 함께 바뀝니다.
 - `OrderNo`는 숨겼지만 전송됩니다. [새 번호를 넘겨받을 자리](/docs/tutorial/업무데모/erp/수주를-한-번에-저장하기#새-번호를-품목에-넘기기)입니다.
 
-체크박스 열을 쓸 때는 SQL에서 `0`이나 `1`을 **숫자**로 반환합니다. 문자열 `'0'`은 JavaScript에서 참이라 선택한 것으로 표시됩니다. 그 밖의 옵션은 [OpenGrid](/docs/startup/learning/uicontrols/open-grid)에서 확인합니다.
+체크박스 열의 선택 값은 `'1'`, 해제 값은 `'0'`입니다. 숫자 `0`, `1`로 조회해도 같게 표시되지만 화면에서 누른 값은 문자열이 되므로 `Number(값)`이나 `String(값)`으로 맞춰 비교합니다. 그 밖의 옵션은 [AUIGrid](/docs/startup/learning/uicontrols/aui-grid)에서 확인합니다.
 
 ## 입력한 즉시 다시 계산하기
 
-셀 편집이 끝나면 `그리드ID_cellEditEnd`가 호출됩니다.
+셀 값이 바뀌면 `그리드ID_afterChange`가 호출됩니다.
 
 ```js
-grdOrderLine_cellEditEnd(elID, rowIndex, field, oldValue, newValue, row) {
+grdOrderLine_afterChange(elID, rowIndex, columnIndex, field, oldValue, newValue, row) {
     if (['Qty', 'UnitPrice', 'DiscountRate'].includes(field) == false) {
         return;
     }
 
     const value = { ...row, [field]: newValue };
     const supplyAmount = Math.floor(Number(value.Qty) * Number(value.UnitPrice) * (100 - Number(value.DiscountRate)) / 100);
-    syn.uicontrols.$opengrid.updateRow(elID, { SupplyAmount: supplyAmount, VatAmount: Math.floor(supplyAmount / 10), Message: '' }, rowIndex);
+    syn.uicontrols.$auigrid.updateRow(elID, { SupplyAmount: supplyAmount, VatAmount: Math.floor(supplyAmount / 10), Message: '' }, rowIndex);
     $this.method.updateTotal();
 }
 ```
@@ -52,7 +56,7 @@ grdOrderLine_cellEditEnd(elID, rowIndex, field, oldValue, newValue, row) {
 
 팝업은 공통 모듈의 `DMO010` 화면입니다. 두 화면은 채널로 메시지를 주고받습니다.
 
-1. 수주 화면이 `$demo.openPopup`으로 `DMO010`을 열고 `onResponse`에 받을 함수를 지정합니다.
+1. 수주 화면이 `$erp.openPopup`으로 `DMO010`을 열고 `onResponse`에 받을 함수를 지정합니다.
 2. 팝업은 선택한 품목을 `syn.$n.emit('response', { ItemCode, ItemName, SalesPrice })`로 보냅니다.
 3. 수주 화면이 값을 받아 그리드에 행을 추가하고 팝업을 닫습니다.
 
@@ -82,7 +86,7 @@ syn.uicontrols.$fileclient.uploadUI(uploadOptions);
 
 ## 오류를 사용자의 말로 바꾸기
 
-거래가 실패하면 서버는 SQL 오류나 예외 내용을 보냅니다. `demo.js`의 `$demo.errorMessage`가 이 가운데 사용자가 읽을 문장만 골라냅니다.
+거래가 실패하면 서버는 SQL 오류나 예외 내용을 보냅니다. `erp.js`의 `$erp.errorMessage`가 이 가운데 사용자가 읽을 문장만 골라냅니다.
 
 | 서버 오류 | 화면 안내 |
 |---|---|

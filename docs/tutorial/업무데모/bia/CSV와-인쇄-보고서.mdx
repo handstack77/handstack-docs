@@ -1,27 +1,27 @@
 ---
 sidebar_position: 8
-description: 그리드와 보고서를 CSV로 내보내고, 차트가 있는 화면을 A4 보고서로 인쇄합니다.
+description: 그리드를 Excel로, 보고서를 CSV로 내보내고, 차트가 있는 화면을 A4 보고서로 인쇄합니다.
 ---
 
-# CSV와 인쇄 보고서
+# 내보내기와 인쇄 보고서
 
 분석 결과는 화면 밖에서도 쓰입니다. 표 하나는 그리드 기능으로, 여러 표를 담은 보고서는 직접 만든 CSV와 인쇄 화면으로 내보냅니다.
 
 ## 그리드 하나 내보내기
 
-매출 분석의 **CSV 내보내기**는 컨트롤 기능을 그대로 사용합니다. 파일 이름은 그리드 옵션에 있습니다.
+매출 분석의 **Excel 내보내기**는 컨트롤 기능을 그대로 사용합니다. 파일 이름과 옵션은 내보낼 때 넘깁니다.
 
 ```html
-<syn_opengrid id="grdResult" syn-datafield="Result" syn-options="{editable: false, exportFileName: 'bi-sales.csv', ...}"></syn_opengrid>
+<syn_auigrid id="grdResult" syn-datafield="Result" syn-options="{editable: false, showFooter: true, ...}"></syn_auigrid>
 ```
 
 ```js
 btnExport_click() {
-    syn.uicontrols.$opengrid.exportFile('grdResult');
+    syn.uicontrols.$auigrid.exportFile('grdResult', { fileName: 'bi-sales.xlsx', exceptHiddenColumn: true });
 }
 ```
 
-화면에 조회한 결과를 내보내므로 드릴다운한 조건도 그대로 반영됩니다.
+화면에 조회한 결과를 내보내므로 드릴다운한 조건도 그대로 반영됩니다. `exceptHiddenColumn`은 화면에 없는 숨김 열을 파일에서 뺍니다.
 
 ## 여러 표를 CSV 하나로 만들기
 

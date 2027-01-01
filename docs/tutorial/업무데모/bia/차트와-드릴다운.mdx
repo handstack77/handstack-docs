@@ -31,7 +31,7 @@ description: 거래 결과를 ECharts와 Chart.js로 그리고, 막대를 누르
 한 거래가 대시보드에 필요한 결과 다섯 묶음을 반환합니다(`BIA000.js` 발췌).
 
 ```js
-const result = await $demo.call({
+const result = await $bia.call({
     functionID: 'LD01',
     values: { BaseMonth: syn.$l.get('ddlBaseMonth').value },
     outputs: ['Form', 'Grid', 'Grid', 'Grid', 'Grid']

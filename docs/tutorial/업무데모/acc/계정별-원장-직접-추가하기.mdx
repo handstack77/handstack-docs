@@ -145,14 +145,14 @@ await check('계정별 원장의 마지막 잔액이 시산표와 같다', async
 </div>
 <div class="card mt-2">
     <div class="form-fieldset p-0 mb-0">
-        <syn_opengrid id="grdLedger" syn-datafield="Ledger" syn-options="{editable: false, height: '480px', columns: [
+        <syn_auigrid id="grdLedger" syn-datafield="Ledger" syn-options="{editable: false, height: '480px', columns: [
             ['JournalDate', '전표일', 110, false, 'text', true, 'center'],
             ['JournalNo', '전표 번호', 150, false, 'text', true, 'center'],
             ['Description', '적요', 300, false, 'text', true, 'left'],
-            ['Debit', '차변', 140, false, 'number', true, 'right'],
-            ['Credit', '대변', 140, false, 'number', true, 'right'],
-            ['Balance', '잔액', 150, false, 'number', true, 'right']
-        ]}"></syn_opengrid>
+            ['Debit', '차변', 140, false, 'numeric', true, 'right'],
+            ['Credit', '대변', 140, false, 'numeric', true, 'right'],
+            ['Balance', '잔액', 150, false, 'numeric', true, 'right']
+        ]}"></syn_auigrid>
     </div>
 </div>
 ```
@@ -167,8 +167,8 @@ let $ACC070 = {
     hook: {
         pageLoad() {
             $acc.start(async () => {
-                const [periods] = await $demo.call({ transactionID: 'ACC050', functionID: 'LD02', outputs: ['Grid'], noProgress: true });
-                const [accounts] = await $demo.call({ transactionID: 'ACC011', functionID: 'LD01', values: { Keyword: '' }, outputs: ['Grid'], noProgress: true });
+                const [periods] = await $acc.call({ transactionID: 'ACC050', functionID: 'LD02', outputs: ['Grid'], noProgress: true });
+                const [accounts] = await $acc.call({ transactionID: 'ACC011', functionID: 'LD01', values: { Keyword: '' }, outputs: ['Grid'], noProgress: true });
                 syn.$l.get('ddlPeriod').replaceChildren(...periods.map((item) => new Option(`${item.Period} (${item.StatusName})`, item.Period)));
                 syn.$l.get('ddlAccount').replaceChildren(...accounts.map((item) => new Option(`${item.AccountCode} ${item.AccountName}`, item.AccountCode)));
                 ['ddlPeriod', 'ddlAccount'].forEach((id) => syn.$l.get(id).addEventListener('change', () => $this.method.load()));
@@ -178,7 +178,7 @@ let $ACC070 = {
     },
 
     event: {
-        grdLedger_rowDoubleClick(elID, rowIndex, row) {
+        grdLedger_cellDoubleClick({ item: row }) {
             if (row.JournalNo) {
                 location.href = `/view/ACC/ACC020.html?journalNo=${encodeURIComponent(row.JournalNo)}`;
             }
@@ -187,12 +187,12 @@ let $ACC070 = {
 
     method: {
         async load() {
-            const [ledger] = await $demo.call({
+            const [ledger] = await $acc.call({
                 functionID: 'LD01',
                 values: { Period: syn.$l.get('ddlPeriod').value, AccountCode: syn.$l.get('ddlAccount').value },
                 outputs: ['Grid']
             });
-            syn.uicontrols.$opengrid.setValue('grdLedger', ledger);
+            syn.uicontrols.$auigrid.setValue('grdLedger', ledger);
         }
     }
 };
@@ -214,7 +214,7 @@ let $ACC070 = {
 - [ ] 지난달을 고르면 첫 줄이 **전월 이월**이고, 마지막 잔액이 시산표와 같다.
 - [ ] 작성 중인 전표는 나오지 않고, 승인하면 나타난다.
 
-`event`의 더블 클릭은 아직 동작하지 않습니다. 그리드에 `syn-events="['rowDoubleClick']"`을 추가해 전표 화면으로 이동하게 만들어 보세요.
+`event`의 더블 클릭은 아직 동작하지 않습니다. 그리드에 `syn-events="['cellDoubleClick']"`을 추가해 전표 화면으로 이동하게 만들어 보세요.
 
 ### 막히면
 

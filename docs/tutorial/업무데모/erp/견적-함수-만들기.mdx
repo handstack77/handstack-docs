@@ -53,10 +53,10 @@ if (qty <= 0)
 
 ## 화면에서 호출하기
 
-견적은 결과를 화면의 여러 곳에 나누어 넣습니다. 이럴 때는 선언형 `transactionAction` 대신 결과를 직접 받는 호출이 편합니다. 데모의 공통 함수 `$demo.call`은 `syn.$w.transactionDirect`를 감싸 결과를 배열로 돌려줍니다.
+견적은 결과를 화면의 여러 곳에 나누어 넣습니다. 이럴 때는 선언형 `transactionAction` 대신 결과를 직접 받는 호출이 편합니다. ERP 모듈의 공통 함수 `$erp.call`은 `syn.$w.transactionDirect`를 감싸 결과를 배열로 돌려줍니다.
 
 ```js
-const result = await $demo.call({
+const result = await $erp.call({
     functionID: 'GF01',
     commandType: 'F',
     values: {

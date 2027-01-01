@@ -93,11 +93,11 @@ node 6.Demo/run-scenario.mjs scm
 ```html
 <div class="card mt-3">
     <div class="card-header"><h3 class="card-title">공급이 완전히 끊기는 제품</h3></div>
-    <syn_opengrid id="grdStopped" syn-datafield="Stopped" syn-options="{editable: false, height: '220px', columns: [
+    <syn_auigrid id="grdStopped" syn-datafield="Stopped" syn-options="{editable: false, height: '220px', columns: [
         ['MaterialName', '자재', 160, false, 'text', true, 'left'],
-        ['SupplierCount', '공급사 수', 113, false, 'number', true, 'right'],
+        ['SupplierCount', '공급사 수', 113, false, 'numeric', true, 'right'],
         ['ProductName', '생산이 멈추는 제품', 200, false, 'text', true, 'left']
-    ]}"></syn_opengrid>
+    ]}"></syn_auigrid>
 </div>
 ```
 
@@ -105,7 +105,7 @@ node 6.Demo/run-scenario.mjs scm
 
 ```js
 const stopped = await $this.method.graph('LG07', values);
-syn.uicontrols.$opengrid.setValue('grdStopped', stopped ? stopped[0] : []);
+syn.uicontrols.$auigrid.setValue('grdStopped', stopped ? stopped[0] : []);
 ```
 
 ## 5. 확인

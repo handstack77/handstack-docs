@@ -132,7 +132,7 @@ btnCollect_click() {
         return;
     }
 
-    $demo.confirm(`${order.OrderNo} 수주를 수금 완료로 처리할까요?`, '수금 완료', () => syn.$w.transactionAction('UD04'));
+    $erp.confirm(`${order.OrderNo} 수주를 수금 완료로 처리할까요?`, '수금 완료', () => syn.$w.transactionAction('UD04'));
 },
 ```
 
