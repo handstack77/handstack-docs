@@ -1,0 +1,97 @@
+---
+sidebar_position: 8
+description: 그리드와 보고서를 CSV로 내보내고, 차트가 있는 화면을 A4 보고서로 인쇄합니다.
+---
+
+# CSV와 인쇄 보고서
+
+분석 결과는 화면 밖에서도 쓰입니다. 표 하나는 그리드 기능으로, 여러 표를 담은 보고서는 직접 만든 CSV와 인쇄 화면으로 내보냅니다.
+
+## 그리드 하나 내보내기
+
+매출 분석의 **CSV 내보내기**는 컨트롤 기능을 그대로 사용합니다. 파일 이름은 그리드 옵션에 있습니다.
+
+```html
+<syn_opengrid id="grdResult" syn-datafield="Result" syn-options="{editable: false, exportFileName: 'bi-sales.csv', ...}"></syn_opengrid>
+```
+
+```js
+btnExport_click() {
+    syn.uicontrols.$opengrid.exportFile('grdResult');
+}
+```
+
+화면에 조회한 결과를 내보내므로 드릴다운한 조건도 그대로 반영됩니다.
+
+## 여러 표를 CSV 하나로 만들기
+
+`BIA041.js`는 보고서 정보, 지표, 품목 실적을 한 파일에 담습니다. 행 배열을 만들고 다음을 처리합니다.
+
+```js
+toCsvCell(value) {
+    const text = String(value ?? '');
+    const safe = typeof value == 'string' && /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
+    return `"${safe.replaceAll('"', '""')}"`;
+}
+```
+
+| 처리 | 이유 |
+|---|---|
+| 모든 값을 큰따옴표로 감싼다 | 값에 쉼표나 줄바꿈이 있어도 열이 밀리지 않습니다. |
+| 큰따옴표를 두 번 쓴다 | 값의 끝과 구분합니다. |
+| `=`, `+`, `-`, `@`로 시작하는 **문자열** 앞에 `'`를 붙인다 | 거래처 이름 같은 입력값이 엑셀에서 수식으로 실행되는 것을 막습니다. 음수 금액은 숫자라서 바꾸지 않습니다. |
+| 파일 앞에 `\uFEFF`를 붙인다 | 엑셀이 한글을 UTF-8로 읽습니다. |
+
+금액은 쉼표와 `원`을 뺀 숫자로 내보냅니다. 받은 사람이 바로 더하거나 정렬할 수 있습니다.
+
+## 인쇄 화면 만들기
+
+월간 보고서에서 **미리보기·인쇄**를 누르면 `BIA041.html`이 열립니다.
+
+![지표, 해설, 품목별 매출이 한 쪽에 담긴 인쇄 보고서](img/print.png)
+
+입력 상자와 메뉴가 많은 작성 화면을 인쇄용으로 바꾸는 대신 화면을 나누었습니다. 조회 거래 `BIA040`의 `GD01`은 함께 씁니다.
+
+```html
+<style>
+    @page { size: A4 portrait; margin: 16mm 14mm; }
+    @media print {
+        section { break-inside: avoid; }
+        body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    }
+</style>
+```
+
+- `break-inside: avoid`는 표나 해설이 쪽 사이에서 잘리는 것을 줄입니다.
+- `print-color-adjust: exact`는 브라우저가 배경색을 빼지 않게 합니다.
+- 버튼이 있는 영역에는 `d-print-none`을 적어 인쇄할 때 숨깁니다.
+
+### 차트를 이미지로 바꾸기
+
+화면의 차트는 브라우저 너비에 맞춰 그린 캔버스입니다. 종이 너비로 바뀌면 잘리거나 흐려질 수 있어 이미지로 바꿔 둡니다.
+
+```js
+await $bia.render('chtItem', items, $bia.itemBarOption(items, 'ItemName', 'SalesAmount'));
+syn.$l.get('imgItem').src = syn.uicontrols.$echarts.getDataURL('chtItem', { type: 'png', pixelRatio: 2, backgroundColor: '#ffffff' });
+```
+
+화면에는 차트를, 인쇄할 때는 이미지(`d-none d-print-block`)를 표시합니다. 공통 옵션의 `animation: false`도 필요합니다. 애니메이션이 켜져 있으면 막대가 자라는 중간 모습이 이미지로 저장될 수 있습니다.
+
+## 작성본과 발행본 구분하기
+
+작성 중인 보고서도 미리 볼 수 있지만 제목 아래에 `작성 중 - 숫자가 바뀔 수 있습니다`가 함께 인쇄됩니다. 발행본에는 발행 시각이 나옵니다. 종이만 남아도 어느 시점의 숫자인지 알 수 있습니다.
+
+## 직접 확인
+
+CSV에 해설을 추가합니다. `BIA041.js`의 `btnCsv_click`에서 첫 줄 다음에 행을 넣습니다.
+
+```js
+['해설', report.CommentText], [],
+```
+
+데모를 다시 빌드하고 서버를 시작한 뒤 확인합니다.
+
+- [ ] 여러 줄인 해설이 엑셀의 한 칸에 들어간다.
+- [ ] 해설을 `=1+1`로 저장하고 내보내면 `2`가 아니라 `'=1+1`이라는 글자가 보인다.
+
+다음: [지표 직접 추가하기](/docs/tutorial/업무데모/bia/지표-직접-추가하기)

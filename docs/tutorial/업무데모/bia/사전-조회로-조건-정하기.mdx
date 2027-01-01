@@ -1,0 +1,137 @@
+---
+sidebar_position: 4
+description: pretreatment로 비교 기간, 상위 항목, 실행 조건을 먼저 조회해 본 SQL의 매개변수로 사용합니다.
+---
+
+# 사전 조회로 조건 정하기
+
+분석 SQL은 실행하기 전에 알아야 할 값이 있습니다. 비교할 기간은 언제인지, 상위 다섯 개 품목은 무엇인지 같은 값입니다. `<pretreatment>`는 이 값을 먼저 조회해 본 SQL의 매개변수로 넘깁니다.
+
+```text
+화면 입력 ──▶ <pretreatment> SQL ──▶ 결과 열을 매개변수로 추가 ──▶ 본 SQL
+@BaseMonth     SELECT ... AS StartDate      @StartDate              WHERE FactDate >= @StartDate
+```
+
+화면에서 거래를 두 번 호출해도 비슷한 일을 할 수 있습니다. 사전 조회를 쓰면 왕복이 한 번 줄고, 화면이 값을 잘못 계산하거나 바꿔 보낼 여지가 없습니다.
+
+## 한 행을 매개변수로 쓰기
+
+가장 단순한 예는 대시보드의 `BIA000.xml` `LD01`입니다.
+
+```xml
+<pretreatment resultType="Row">
+    <![CDATA[
+SELECT M.BaseMonth
+    , strftime('%Y-%m', M.BaseMonth || '-01', '-11 month') AS StartMonth
+    , (SELECT COUNT(*) FROM BIA_EventPending) AS PendingCount
+FROM (SELECT COALESCE(NULLIF(@BaseMonth, ''), strftime('%Y-%m', 'now', 'localtime', 'start of month', '-1 month')) AS BaseMonth) M;
+    ]]>
+</pretreatment>
+```
+
+`resultType="Row"`는 첫 행의 열마다 매개변수를 만듭니다.
+
+- `StartMonth`, `PendingCount`는 본 SQL에서 `@StartMonth`, `@PendingCount`로 씁니다. `<param>`에 적지 않아도 됩니다.
+- `BaseMonth`는 화면도 보내는 이름입니다. 이때는 사전 조회의 값이 **입력값을 덮어씁니다**. 그래서 화면이 빈 값을 보내면 지난달이 기준이 됩니다.
+
+본 SQL의 `SELECT` 다섯 개는 모두 같은 `@BaseMonth`를 사용합니다. 기본값 계산을 다섯 번 반복하지 않아도 됩니다.
+
+## 한 행과 목록을 함께 쓰기
+
+매출 분석 `BIA020.xml`의 `LD01`은 결과 두 개가 필요합니다.
+
+```xml
+<pretreatment resultType="Row,List">
+```
+
+`resultType`에는 `SELECT` 순서대로 형식을 적습니다.
+
+| 순서 | 형식 | 결과 | 본 SQL에서 쓰는 모습 |
+|---|---|---|---|
+| 1 | `Row` | 선택 기간과 비교 기간 | `F.FactDate >= @PrevStartDate` |
+| 2 | `List` | 매출 상위 항목의 코드 | `DimKey IN @TopKeys` |
+
+`List`는 열의 값을 모아 목록 매개변수 하나로 만듭니다. 본 SQL은 이 목록에 없는 항목을 `기타`로 묶습니다.
+
+```sql
+SELECT CASE WHEN DimKey IN @TopKeys THEN DimKey ELSE '' END AS DimKey
+    , CASE WHEN DimKey IN @TopKeys THEN DimName ELSE '기타' END AS DimName
+    , SUM(...) AS SalesAmount
+```
+
+상위 항목은 **선택 기간**의 매출로 정하고 비교 기간에도 그대로 적용합니다. 기간마다 따로 상위를 구하면 서로 다른 품목을 비교하게 됩니다.
+
+사전 조회 안에서도 `<if>`와 `<filters>`를 쓸 수 있습니다. 데모에서는 분석 기준에 따라 `ItemCode`, `PartnerCode`, `Grade` 가운데 하나를 고르고, 사용자가 누른 조건을 본 SQL과 똑같이 적용합니다.
+
+## 실행 전 상태를 고정하기
+
+수집 거래 `BIA010`의 `UD01`은 작업 전에 건수와 마지막 이벤트 번호를 읽습니다.
+
+```sql
+SELECT COALESCE((SELECT MAX(EventID) FROM DMO_Event), 0) AS LastEventID
+    , (SELECT COUNT(*) FROM BIA_EventPending) AS InsertedCount
+    , (SELECT COUNT(*) FROM BIA_Fact F WHERE ...) AS RemovedCount;
+```
+
+추가한 뒤에는 미수집이 0이라 몇 건을 추가했는지 알 수 없습니다. 먼저 센 값을 이력에 남깁니다.
+
+## 결과에 따라 SQL 나누기
+
+사전 조회의 결과는 `<if>` 조건에도 쓸 수 있습니다. 목표를 일괄 생성하는 `BIA030`의 `UD01`은 전년 실적이 있을 때만 저장합니다.
+
+```xml
+<if test="(BaseMonthCount != '0')">
+```
+
+보고서 상세 `BIA040`의 `GD01`은 보고서 상태를 먼저 조회해, 작성 중이면 현재 지표를, 발행했으면 보관한 지표를 읽습니다.
+
+## 자주 만나는 문제
+
+| 증상 | 원인과 해결 |
+|---|---|
+| `전처리 쿼리 실행 결과와 ... 설정 확인 필요` | `SELECT` 개수와 `resultType` 항목 수가 다릅니다. |
+| 대상이 없을 때만 오류가 난다 | `Row`는 행이 하나 이상 있어야 합니다. `COALESCE(MAX(열), '')`처럼 집계해서 항상 한 행을 반환합니다. |
+| 목록이 비면 SQL 오류가 난다 | 빈 `List`는 매개변수를 만들지 않습니다. 데모는 `UNION ALL SELECT ''`로 빈 값을 하나 넣습니다. |
+| 두 번째 `SELECT`에서 `@StartDate`를 못 찾는다 | 사전 조회의 결과는 본 SQL부터 쓸 수 있습니다. 같은 사전 조회 안에서는 계산을 다시 적습니다. |
+| `<if>`에서 숫자를 비교하면 오류가 난다 | 사전 조회로 만든 값은 `> 0`으로 비교할 수 없습니다. `!= '0'`처럼 문자열로 비교합니다. |
+
+정확한 규칙은 [dbclient 사전 조회](/docs/reference/api/modules/dbclient#사전-조회-pretreatment)에 있습니다.
+
+## 반기 분석 추가하기
+
+기간에 **반기 누적**을 추가합니다. 1월부터 6월, 7월부터 12월을 한 단위로 보고, 바로 앞 기간은 6개월 전입니다.
+
+1. `BIA020.xml`에서 분기 시작일을 계산하는 `WHEN 'Q' THEN`을 모두 찾습니다. `LD01`에 두 곳, `LD02`에 한 곳 있습니다. 세 곳 모두 그 앞에 다음 줄을 추가합니다.
+
+    ```sql
+    WHEN 'H' THEN substr(@BaseMonth, 1, 4) || CASE WHEN substr(@BaseMonth, 6, 2) <= '06' THEN '-01-01' ELSE '-07-01' END
+    ```
+
+2. 같은 파일에서 `ShiftMonths`를 계산하는 두 곳의 `WHEN @PeriodType = 'Q' THEN 3` 앞에 추가합니다.
+
+    ```sql
+    WHEN @PeriodType = 'H' THEN 6
+    ```
+
+3. `BIA020.html`의 `ddlPeriodType`에서 분기 다음에 추가합니다.
+
+    ```html
+    <option value="H">반기 누적</option>
+    ```
+
+4. `scenario.mjs`의 점검 `사전 조회가 기준 기간과 비교 기간을 계산한다`에 추가합니다.
+
+    ```js
+    assert.deepEqual(await period('2026-09', 'H', 'PREV'), ['2026-07-01', '2026-09-30', '2026-01-01', '2026-03-31']);
+    ```
+
+### 확인
+
+데모를 다시 빌드하고 서버를 시작합니다.
+
+- [ ] `node 6.Demo/run-scenario.mjs bia`가 모두 통과한다.
+- [ ] 화면에서 **반기 누적**으로 조회하면 차트 제목의 시작일이 1월 1일 또는 7월 1일이다.
+
+`ShiftMonths`를 한 곳만 고치면 어떻게 될까요? `LD02`의 비교 기간은 지금 화면에 쓰이지 않아 점검이 통과합니다. 같은 계산이 여러 곳에 있을 때 생기는 위험입니다.
+
+다음: [차트와 드릴다운](/docs/tutorial/업무데모/bia/차트와-드릴다운)
