@@ -55,10 +55,11 @@ lower_limit = center - A2 * mean_range
 
 ## 함수의 모양
 
-`featureMain.py`의 클래스 이름은 거래 ID와 같고, 메서드 이름은 기능 ID와 같습니다.
+`featureMain.py`의 클래스 이름은 거래 ID와 같고, 메서드 이름은 기능 ID와 같습니다. 객체를 만들지 않고 호출하므로 `self` 대신 `@staticmethod`를 붙입니다.
 
 ```python
 class MES050:
+    @staticmethod
     def GF01(parameters, dataContext):
         context = json.loads(dataContext)
         item, rows = read_measurements(context["connectionString"], str(parameters["CheckItemCode"]))
