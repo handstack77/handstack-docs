@@ -77,7 +77,7 @@ HandStack 저장소의 화면 지침(`DESIGN.md`)을 요약한 것이다. **프�
 
 기존 화면에 이런 클래스가 남아 있어도 신규 화면에 따라 쓰지 않는다. 기존 화면은 수정하는 범위에서만 고친다.
 
-존재하는 `syn_*` 태그만 쓴다: `syn_auigrid`, `syn_data`, `syn_datepicker`, `syn_dateperiodpicker`, `syn_codepicker`, `syn_tree`, `syn_organization`, `syn_fileclient`, `syn_filedropzone`, `syn_htmleditor`, `syn_chartjs`, `syn_contextmenu`, `syn_guide` (그 외: `syn_opengrid`, `syn_grid`, `syn_list`, `syn_auipivot`, `syn_chart`, `syn_echarts`, `syn_sourceeditor`, `syn_jsoneditor`, `syn_colorpicker`, `syn_calendar`, `syn_propertypanel`, `syn_googlemap`, `syn_navermap`, `syn_mediaplayer`, `syn_signaturepad`). `syn_combo`, `syn_upload` 같은 이름은 없다. 컨트롤별 옵션·이벤트는 배포된 `uicontrols/{컨트롤}/README.md`·`API.md`가 정본이다.
+존재하는 `syn_*` 태그만 쓴다: `syn_auigrid`, `syn_data`, `syn_datepicker`, `syn_dateperiodpicker`, `syn_codepicker`, `syn_tree`, `syn_organization`, `syn_fileclient`, `syn_filedropzone`, `syn_htmleditor`, `syn_chartjs`, `syn_contextmenu`, `syn_guide` (그 외: `syn_grid`, `syn_list`, `syn_auipivot`, `syn_chart`, `syn_echarts`, `syn_sourceeditor`, `syn_jsoneditor`, `syn_colorpicker`, `syn_calendar`, `syn_propertypanel`, `syn_googlemap`, `syn_navermap`, `syn_mediaplayer`, `syn_signaturepad`). `syn_combo`, `syn_upload` 같은 이름은 없다. 컨트롤별 옵션·이벤트는 배포된 `uicontrols/{컨트롤}/README.md`·`API.md`가 정본이다.
 
 ## 7. 접근성
 

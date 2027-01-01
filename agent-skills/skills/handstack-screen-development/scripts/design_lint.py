@@ -15,7 +15,7 @@ from pathlib import Path
 EXCLUDED_DIRS = {"node_modules", "bin", "obj", ".git", "lib", "libs", "vendor", "dist", "publish"}
 
 KNOWN_SYN_TAGS = {
-    "syn_auigrid", "syn_auipivot", "syn_opengrid", "syn_grid", "syn_list", "syn_data", "syn_datepicker", "syn_dateperiodpicker",
+    "syn_auigrid", "syn_auipivot", "syn_grid", "syn_list", "syn_data", "syn_datepicker", "syn_dateperiodpicker",
     "syn_codepicker", "syn_tree", "syn_organization", "syn_fileclient", "syn_filedropzone", "syn_htmleditor", "syn_chartjs",
     "syn_chart", "syn_echarts", "syn_contextmenu", "syn_guide", "syn_sourceeditor", "syn_jsoneditor", "syn_colorpicker",
     "syn_calendar", "syn_propertypanel", "syn_googlemap", "syn_navermap", "syn_mediaplayer", "syn_signaturepad",

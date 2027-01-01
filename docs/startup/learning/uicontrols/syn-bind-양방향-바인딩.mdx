@@ -77,7 +77,6 @@ syn.$bind.registerAdapter('textbox', {
 | GridList | 행 배열 | [열기](pathname:///uicontrols/GridList/example/binding.html) |
 | Guide | 완료/종료 상태 | [열기](pathname:///uicontrols/Guide/example/binding.html) |
 | HtmlEditor | HTML 문자열 | [열기](pathname:///uicontrols/HtmlEditor/example/binding.html) |
-| OpenGrid | 행 배열 | [열기](pathname:///uicontrols/OpenGrid/example/binding.html) |
 | OrganizationView | 선택 노드 ID | [열기](pathname:///uicontrols/OrganizationView/example/binding.html) |
 | PropertyPanel | 속성 객체 | [열기](pathname:///uicontrols/PropertyPanel/example/binding.html) |
 | RadioButton | 그룹 선택값 | [열기](pathname:///uicontrols/RadioButton/example/binding.html) |
@@ -117,18 +116,17 @@ AUIPivot은 필요한 벤더 엔진이 저장소에 포함되어 있지 않습�
 
 특히 컨트롤 → 모델 반영 시 그리드에 즉시 `setValue`를 되돌려 호출하지 않는 점이 중요합니다. 되돌려 쓰면 AUIGrid가 유지하던 추가·수정·삭제 추적 정보가 조회 상태로 재기반될 수 있습니다.
 
-## AUIPivot·WebGrid·OpenGrid 적용 차이
+## AUIPivot·WebGrid 적용 차이
 
-세 예제도 `조회 기준선 → 바인딩 직후 화면 정리 → 추가·수정·삭제 → 업무 검증 → 변경분 payload` 순서를 따릅니다. 다만 변경 추적과 바인딩 이후 API는 엔진마다 다르므로 같은 코드를 기계적으로 재사용하지 않습니다.
+두 예제도 `조회 기준선 → 바인딩 직후 화면 정리 → 추가·수정·삭제 → 업무 검증 → 변경분 payload` 순서를 따릅니다. 다만 변경 추적과 바인딩 이후 API는 엔진마다 다르므로 같은 코드를 기계적으로 재사용하지 않습니다.
 
 | 컨트롤 | 바인딩 직후 처리 | 변경 상태와 저장 대상 |
 |---|---|---|
 | AUIPivot | 행·열 필드를 펼치고 행 필드와 값 컬럼 폭을 정리하며 원본 상세를 조회합니다. 이미 구성한 피벗 필드를 유지하려고 `setValue` 대신 `setGridData`로 원본 행만 교체합니다. | 피벗 엔진은 편집용 그리드가 아니므로 Proxy 모델이 `C/U/D`를 관리합니다. `D` 행은 피벗 집계에서 제외하되 저장 payload까지 보존합니다. |
 | WebGrid | 첫 업무 셀을 선택하고 코드·명칭 컬럼 폭을 업무 화면 기준으로 지정합니다. | 엔진이 `Flag`의 `C/U/D`와 삭제 행을 관리합니다. 전체 상태는 그리드 데이터에서 읽고, 저장 변경분은 `getUpdateData`와 메타 컬럼을 사용해 구성합니다. |
-| OpenGrid | 첫 셀을 선택하고 `setColumnWidths`로 업무 컬럼 폭을 지정합니다. OpenGrid는 내용 기준 자동 맞춤을 지원하지 않으므로 경고가 발생하는 `setFitColumnSize`를 반복 호출하지 않습니다. | 엔진의 `getGridData`에는 삭제 행까지 남고, `getUpdateItems`가 `C/U/D` 변경분을 제공합니다. 일부 엔진 버전에서 전체 행과 변경 스냅샷의 객체 참조가 달라 같은 변경 행이 중복 합쳐질 수 있어, 예제는 변경 스냅샷 건수를 기준으로 모델을 정규화합니다. |
 
 각 예제의 `행 추가`, `선택 행 수정`, `선택 행 삭제` 버튼은 실제 컨트롤 API를 호출합니다. 저장 전에는 변경 여부, 필수값, 코드 중복, 허용값, 정렬 순서를 검증하고 삭제 행을 포함한 변경분만 `MD01`의 `List`로 만듭니다. 조회 원본으로 초기화하거나 재조회하면 `C/U/D` 상태를 제거해 새 기준선을 만듭니다.
 
-WebGrid와 OpenGrid도 AUIGrid와 마찬가지로 컨트롤에서 모델로 전달된 값을 즉시 컨트롤에 다시 쓰지 않습니다. 이 왕복 쓰기를 생략해야 엔진 내부의 선택 위치, 삭제 스냅샷, 편집 상태를 저장 시점까지 유지할 수 있습니다.
+WebGrid도 AUIGrid와 마찬가지로 컨트롤에서 모델로 전달된 값을 즉시 컨트롤에 다시 쓰지 않습니다. 이 왕복 쓰기를 생략해야 엔진 내부의 선택 위치, 삭제 스냅샷, 편집 상태를 저장 시점까지 유지할 수 있습니다.
 
 실제 구현은 각 컨트롤의 `example/binding.js`와 `example/binding.css`에서 확인할 수 있습니다.
